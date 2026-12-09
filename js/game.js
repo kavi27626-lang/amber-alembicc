@@ -1,6 +1,8 @@
 import { getLevelById } from './levels.js';
 import { activateMechanism, drawMechanismCell, isInteractiveCell } from './physics.js';
 import { GravityController } from './gravity.js';
+import { VaporSimulator } from './vapor.js';
+import { AlchemyProcessor } from './alchemy.js';
 
 const DIR_VECTORS = [
   { dx: 0, dy: -1 }, // 0: North
@@ -33,6 +35,8 @@ export class GameController {
     this.elapsedTime = 0;
     this.hintsUsed = 0;
     this.gravityController = new GravityController();
+    this.vaporSim = new VaporSimulator();
+    this.alchemy = new AlchemyProcessor();
     this.overheatedEver = false;
     this.resinContaminated = false;
     this.score = 0;
@@ -167,6 +171,16 @@ export class GameController {
     const result = activateMechanism(cell, this.grid);
     if (!result.changed) return false;
 
+    if (result.kind === 'core') {
+      const evalRes = this.alchemy.evaluateCompletion(this.getFlasks(), this.level, cell);
+      if (evalRes.readyForCore) {
+        cell.coreActivated = true;
+      } else {
+        this.ui?.showToast('Fill all flasks to target purity before igniting Core!', 1600);
+        return true;
+      }
+    }
+
     this.recordValidAction();
     if (result.message) {
       this.ui?.showToast(result.message, 1200);
@@ -265,15 +279,67 @@ export class GameController {
     this.ui?.updateHUD(this.getHUDSnapshot());
   }
 
+  getCoreCell() {
+    for (let r = 0; r < this.rows; r++) {
+      for (let c = 0; c < this.cols; c++) {
+        if (this.grid[r][c].type === 'core') return this.grid[r][c];
+      }
+    }
+    return null;
+  }
+
+  completeLevel() {
+    if (this.status !== 'playing') return;
+    this.status = 'won';
+    this.flowActive = false;
+    const purity = this.getOverallPurity();
+    const summary = {
+      levelId: this.level.id,
+      purity,
+      actions: this.actions,
+      timeSeconds: this.elapsedTime,
+      bonusPoints: Math.max(0, Math.round((purity - this.level.minPurity) * 10)),
+      totalScore: 500 + Math.max(0, Math.round((purity - this.level.minPurity) * 10)),
+      stars: purity >= this.level.minPurity + 15 ? 3 : purity >= this.level.minPurity + 5 ? 2 : 1,
+      isFinalVictory: this.level.id === 6,
+    };
+    this.score = summary.totalScore;
+    this.progression?.recordCompletion(this.level.id, {
+      score: summary.totalScore,
+      purity: summary.purity,
+      timeSeconds: summary.timeSeconds,
+      stars: summary.stars,
+    });
+    if (summary.isFinalVictory) {
+      this.progression?.unlockAllLevels();
+    }
+    this.syncHUD();
+    this.ui?.showCompletion(summary);
+  }
+
   update(dt) {
     if (this.transitionAlpha > 0) {
       this.transitionAlpha = Math.max(0, this.transitionAlpha - dt * 2.5);
     }
     this.gravityController.update(dt);
     if (this.status !== 'playing') return;
+
     if (this.flowActive) {
       this.elapsedTime += dt;
+      const flowResult = this.vaporSim.solveFlow(this.grid, this.gravityController.direction);
+      this.vaporSim.updateParticles(this.particles, dt);
+      this.alchemy.processDeliveries(flowResult.reachedFlasks, dt);
+    } else {
+      this.vaporSim.activeEdges = [];
+      this.particles = [];
     }
+
+    const evalRes = this.alchemy.evaluateCompletion(this.getFlasks(), this.level, this.getCoreCell());
+    if (evalRes.completed) {
+      this.completeLevel();
+      return;
+    }
+
     this.syncHUD();
   }
 
@@ -334,6 +400,9 @@ export class GameController {
         drawMechanismCell(ctx, cell, cx, cy, tileSize, elapsed);
       }
     }
+
+    // Vapor stream particles
+    this.vaporSim.renderParticles(ctx, this.particles, this._boardRect);
 
     // Movable amber counterweights
     for (const block of this.movableBlocks) {
