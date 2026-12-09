@@ -7,15 +7,143 @@
   <meta name="description" content="Amber Alembic — A 2D fantasy alchemy puzzle adventure set in unstable fossilized amber caverns." />
   <title>AMBER ALEMBIC</title>
   <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/menu.css" />
 </head>
 <body>
   <div id="app" class="app-shell">
     <canvas id="bg-canvas" aria-hidden="true"></canvas>
+
     <main id="screen-root" class="screen-root">
-      <div class="stage-container">
-        <canvas id="game-canvas" aria-label="Amber Alembic game board"></canvas>
-      </div>
+      <!-- MAIN MENU SCREEN -->
+      <section id="screen-menu" class="screen" aria-label="Main Menu">
+        <div class="menu-card">
+          <button id="btn-menu-sound" class="quick-sound-btn" type="button" aria-label="Toggle Sound">
+            <span id="menu-sound-icon">🔊</span>
+            <span id="menu-sound-label">Sound On</span>
+          </button>
+
+          <div class="brand-emblem" aria-hidden="true">
+            <svg viewBox="0 0 100 100" width="84" height="84">
+              <defs>
+                <radialGradient id="amberCore" cx="50%" cy="55%" r="50%">
+                  <stop offset="0%" stop-color="#FFD88A" />
+                  <stop offset="55%" stop-color="#E9A23B" />
+                  <stop offset="100%" stop-color="#9B570F" />
+                </radialGradient>
+                <linearGradient id="vaporGlow" x1="0%" y1="100%" x2="0%" y2="0%">
+                  <stop offset="0%" stop-color="#8CE7E8" />
+                  <stop offset="100%" stop-color="#B7F5C7" />
+                </linearGradient>
+              </defs>
+              <circle cx="50" cy="54" r="36" fill="none" stroke="#E9A23B" stroke-width="2" stroke-opacity="0.45" />
+              <path d="M41 16 H59 V28 L74 58 A25 25 0 1 1 26 58 L41 28 Z" fill="rgba(23,18,15,0.8)" stroke="#FFD88A" stroke-width="2.5" />
+              <path d="M32 62 Q50 54 68 62 A21 21 0 1 1 32 62 Z" fill="url(#amberCore)" />
+              <circle cx="45" cy="48" r="3.5" fill="url(#vaporGlow)" />
+              <circle cx="55" cy="40" r="2.5" fill="#8CE7E8" />
+              <circle cx="49" cy="30" r="2" fill="#B7F5C7" />
+              <path d="M59 24 C74 24 80 34 80 46" fill="none" stroke="#8CE7E8" stroke-width="2.5" stroke-linecap="round" />
+            </svg>
+          </div>
+
+          <div>
+            <h1 class="game-title">AMBER ALEMBIC</h1>
+            <p class="game-subtitle">Fossilized Cavern Alchemy Puzzle Adventure</p>
+          </div>
+
+          <div class="menu-actions">
+            <button id="btn-play" class="btn btn-primary" type="button">Play Cavern Experiment</button>
+            <button id="btn-levels" class="btn" type="button">Level Selection (6 Chambers)</button>
+            <div class="menu-row">
+              <button id="btn-how-to-play" class="btn" type="button">How to Play</button>
+              <button id="btn-settings" class="btn" type="button">Settings</button>
+            </div>
+            <button id="btn-credits" class="btn" type="button">Credits</button>
+          </div>
+
+          <p class="menu-footer-note">
+            Gravity shifts 90° clockwise after every 5th valid action. Condense fractions cleanly &amp; prevent flask overheating.
+          </p>
+        </div>
+      </section>
+
+      <!-- GAMEPLAY STAGE (Expanded in later milestones) -->
+      <section id="screen-game" class="screen hidden" aria-label="Gameplay">
+        <div class="stage-container">
+          <canvas id="game-canvas" aria-label="Amber Alembic game board"></canvas>
+        </div>
+        <button id="btn-back-menu-temp" class="btn btn-sm" type="button" style="margin-top: 12px;">Back to Menu</button>
+      </section>
     </main>
+
+    <!-- HOW TO PLAY MODAL -->
+    <div id="modal-how-to-play" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="how-title">
+      <div class="modal-panel">
+        <div class="modal-header">
+          <h2 id="how-title" class="modal-title">How to Play</h2>
+          <button class="modal-close" data-close-modal="modal-how-to-play" type="button" aria-label="Close">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="guide-item">
+            <strong>1. Channel the Vapor:</strong> Click or tap pipes, valves, and regulators to align the alembic pathways, then ignite vapor flow (<code>Space</code> or Flow button).
+          </div>
+          <div class="guide-item">
+            <strong>2. Gravity Shift (Every 5 Actions):</strong> Every 5th valid mechanism action rotates cavern gravity 90° clockwise (Down → Left → Up → Right). Heavy amber vapor, movable blocks, and resin drips obey gravity.
+          </div>
+          <div class="guide-item">
+            <strong>3. Condense &amp; Separate:</strong> Route raw vapor through Condensation Chambers to isolate Light Cyan and Pure Amber fractions and raise Elixir Purity.
+          </div>
+          <div class="guide-item">
+            <strong>4. Control Heat &amp; Resin:</strong> Watch flask temperature gauges and use Cooling Valves before overheating occurs. Avoid or purge hardened amber resin clogs!
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SETTINGS MODAL -->
+    <div id="modal-settings" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="modal-panel">
+        <div class="modal-header">
+          <h2 id="settings-title" class="modal-title">Settings</h2>
+          <button class="modal-close" data-close-modal="modal-settings" type="button" aria-label="Close">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="setting-row">
+            <span>Music Ambience</span>
+            <button id="btn-toggle-music" class="btn btn-sm" type="button">On</button>
+          </div>
+          <div class="setting-row">
+            <span>Sound Effects</span>
+            <button id="btn-toggle-sfx" class="btn btn-sm" type="button">On</button>
+          </div>
+          <div class="setting-row">
+            <span>Master Volume</span>
+            <input id="input-volume" type="range" min="0" max="100" value="70" aria-label="Master Volume" />
+          </div>
+          <div class="setting-row">
+            <span>Saved Progress</span>
+            <button id="btn-reset-progress" class="btn btn-sm btn-danger" type="button">Reset Progress</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CREDITS MODAL -->
+    <div id="modal-credits" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="credits-title">
+      <div class="modal-panel">
+        <div class="modal-header">
+          <h2 id="credits-title" class="modal-title">Credits</h2>
+          <button class="modal-close" data-close-modal="modal-credits" type="button" aria-label="Close">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="guide-item">
+            <strong>AMBER ALEMBIC</strong> — Original 2D Fantasy Alchemy Puzzle Adventure.
+          </div>
+          <div class="guide-item">
+            Built with pure HTML5 Canvas, ES6+ JavaScript, CSS3, LocalStorage, and procedural Web Audio synthesis. No external dependencies or copyrighted assets.
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script type="module" src="js/main.js"></script>
