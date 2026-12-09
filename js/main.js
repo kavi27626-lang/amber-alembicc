@@ -149,6 +149,16 @@ function bindMenuAndHUDControls(engine) {
   // Gameplay HUD & overlays
   document.getElementById('btn-hint')?.addEventListener('click', () => game.requestHint());
   document.getElementById('btn-activate-selected')?.addEventListener('click', () => game.activateSelected());
+  document.getElementById('btn-fullscreen')?.addEventListener('click', () => {
+    const root = document.documentElement;
+    if (!document.fullscreenElement && root.requestFullscreen) {
+      root.requestFullscreen().catch(() => {});
+    } else if (document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
+  });
+  document.addEventListener('fullscreenchange', () => setTimeout(() => engine.resize(), 80));
+  window.addEventListener('orientationchange', () => setTimeout(() => engine.resize(), 120));
   document.getElementById('btn-pause')?.addEventListener('click', () => game.pause());
   document.getElementById('btn-restart')?.addEventListener('click', () => game.restartLevel());
   document.getElementById('btn-flow-toggle')?.addEventListener('click', () => game.toggleFlow());

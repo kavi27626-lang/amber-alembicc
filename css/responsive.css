@@ -1,0 +1,177 @@
+/* Portrait-First Mobile & Landscape Responsive Redesign */
+
+html,
+body {
+  overscroll-behavior: none;
+}
+
+@media (max-width: 780px) {
+  .screen {
+    padding: 8px;
+  }
+
+  .game-layout {
+    width: 100%;
+    height: 100%;
+    padding: 4px;
+    gap: 6px;
+  }
+
+  .hud-bar {
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto auto;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 14px;
+  }
+
+  .hud-level-info {
+    grid-column: 1 / 2;
+    grid-row: 1 / 2;
+  }
+
+  .hud-actions {
+    grid-column: 2 / 3;
+    grid-row: 1 / 2;
+    justify-content: flex-end;
+  }
+
+  .hud-metrics {
+    grid-column: 1 / -1;
+    grid-row: 2 / 3;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+  }
+
+  .metric-pill {
+    padding: 5px 7px;
+    border-radius: 8px;
+  }
+
+  .metric-label {
+    font-size: 0.6rem;
+  }
+
+  .metric-value {
+    font-size: 0.8rem;
+  }
+
+  .hud-objective {
+    display: none;
+  }
+
+  .stage-container {
+    width: min(96vw, 480px);
+    max-height: 100%;
+    border-radius: 14px;
+  }
+
+  .bottom-bar {
+    padding: 8px 10px;
+    gap: 8px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .hint-banner {
+    min-width: 0;
+    font-size: 0.78rem;
+    text-align: center;
+  }
+
+  .controls-cluster {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .hud-btn {
+    min-width: 46px;
+    min-height: 46px;
+    font-size: 0.86rem;
+  }
+
+  .menu-card {
+    padding: 22px 16px 18px;
+    gap: 14px;
+  }
+
+  .menu-row {
+    grid-template-columns: 1fr;
+  }
+
+  .levels-panel {
+    padding: 14px;
+  }
+}
+
+@media (max-width: 400px) {
+  .hud-level-name {
+    font-size: 0.9rem;
+  }
+
+  .hud-btn {
+    padding: 6px 8px;
+    font-size: 0.78rem;
+  }
+
+  .quick-sound-btn {
+    top: 10px;
+    right: 10px;
+    padding: 6px 9px;
+    font-size: 0.8rem;
+  }
+}
+
+/* Mobile Landscape Compact Layout */
+@media (orientation: landscape) and (max-height: 540px) {
+  .game-layout {
+    grid-template-columns: 270px 1fr;
+    grid-template-rows: 1fr auto;
+    height: 100%;
+    width: 100%;
+  }
+
+  .hud-bar {
+    grid-column: 1 / 2;
+    grid-row: 1 / 2;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto auto;
+    align-content: start;
+    overflow-y: auto;
+  }
+
+  .hud-level-info,
+  .hud-metrics,
+  .hud-actions {
+    grid-column: 1 / 2;
+    grid-row: auto;
+  }
+
+  .hud-metrics {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .game-stage-wrap {
+    grid-column: 2 / 3;
+    grid-row: 1 / 3;
+  }
+
+  .stage-container {
+    width: auto;
+    height: 100%;
+    max-height: calc(100vh - 20px);
+    aspect-ratio: 1 / 1;
+  }
+
+  .bottom-bar {
+    grid-column: 1 / 2;
+    grid-row: 2 / 3;
+    padding: 6px 8px;
+  }
+
+  .hint-banner {
+    display: none;
+  }
+}
