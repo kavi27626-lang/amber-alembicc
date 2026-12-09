@@ -73,6 +73,7 @@ export class GameController {
     this.score = 0;
     this.selected = null;
     this.particles = [];
+    this.celebrationParticles = [];
     this.transitionAlpha = 1;
     this._coreReadyNotified = false;
 
@@ -383,13 +384,44 @@ export class GameController {
     } else {
       this.audio?.playLevelComplete();
     }
+    this._spawnCelebrationBurst();
     this.syncHUD();
     this.ui?.showCompletion(summary);
+  }
+
+  _spawnCelebrationBurst() {
+    this.celebrationParticles = [];
+    const { x, y, width, height } = this._boardRect;
+    const cx = x + width / 2;
+    const cy = y + height / 2;
+    const colors = ['#FFD88A', '#B7F5C7', '#8CE7E8', '#E9A23B'];
+    for (let i = 0; i < 42; i++) {
+      const ang = (Math.PI * 2 * i) / 42 + Math.random() * 0.15;
+      const spd = 70 + Math.random() * 140;
+      this.celebrationParticles.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        life: 1.5 + Math.random() * 0.7,
+        maxLife: 2.2,
+        r: 3 + Math.random() * 3.5,
+        color: colors[i % colors.length],
+      });
+    }
   }
 
   update(dt) {
     if (this.transitionAlpha > 0) {
       this.transitionAlpha = Math.max(0, this.transitionAlpha - dt * 2.5);
+    }
+    for (let i = (this.celebrationParticles?.length || 0) - 1; i >= 0; i--) {
+      const p = this.celebrationParticles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 90 * dt;
+      p.life -= dt;
+      if (p.life <= 0) this.celebrationParticles.splice(i, 1);
     }
     this.gravityController.update(dt);
     if (this.status !== 'playing') return;
@@ -578,7 +610,16 @@ export class GameController {
       ctx.strokeRect(sx + 2, sy + 2, tileSize - 4, tileSize - 4);
     }
 
-    // Smooth entry fade
+    // Smooth entry fade & celebration particles
+    for (const p of this.celebrationParticles || []) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
     if (this.transitionAlpha > 0) {
       ctx.fillStyle = `rgba(23, 18, 15, ${this.transitionAlpha})`;
       ctx.fillRect(0, 0, width, height);

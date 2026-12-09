@@ -142,6 +142,14 @@ export function drawMechanismCell(ctx, cell, cx, cy, size, elapsed) {
     ctx.fillRect(cx + 4, cy + 4, size - 8, size - 8);
     ctx.strokeStyle = 'rgba(255, 216, 138, 0.16)';
     ctx.strokeRect(cx + 4, cy + 4, size - 8, size - 8);
+    // Subtle amber crystal vein
+    ctx.fillStyle = 'rgba(233, 162, 59, 0.22)';
+    ctx.beginPath();
+    ctx.moveTo(cx + size * 0.28, cy + size * 0.76);
+    ctx.lineTo(cx + size * 0.48, cy + size * 0.24);
+    ctx.lineTo(cx + size * 0.68, cy + size * 0.72);
+    ctx.closePath();
+    ctx.fill();
     return;
   }
 
@@ -242,13 +250,27 @@ export function drawMechanismCell(ctx, cell, cx, cy, size, elapsed) {
       break;
     }
     case 'condenser': {
-      ctx.fillStyle = 'rgba(140, 231, 232, 0.2)';
+      const shimmer = 0.7 + 0.3 * Math.sin(elapsed * 3.5);
+      ctx.fillStyle = cell.receivingFlow
+        ? `rgba(140, 231, 232, ${0.32 * shimmer})`
+        : 'rgba(140, 231, 232, 0.16)';
       ctx.strokeStyle = '#8CE7E8';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(cx + size * 0.18, cy + size * 0.18, size * 0.64, size * 0.64, 8);
+      ctx.roundRect(cx + size * 0.16, cy + size * 0.16, size * 0.68, size * 0.68, 9);
       ctx.fill();
       ctx.stroke();
+
+      // Condensation droplets inside chamber
+      if (cell.receivingFlow) {
+        ctx.fillStyle = '#B7F5C7';
+        const dy = ((elapsed * 18) % (size * 0.3)) - size * 0.15;
+        ctx.beginPath();
+        ctx.arc(midX - size * 0.14, midY + dy, 2.2, 0, Math.PI * 2);
+        ctx.arc(midX + size * 0.14, midY - dy, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       ctx.fillStyle = '#8CE7E8';
       ctx.font = `bold ${Math.max(10, Math.floor(size * 0.25))}px sans-serif`;
       ctx.textAlign = 'center';
@@ -269,27 +291,45 @@ export function drawMechanismCell(ctx, cell, cx, cy, size, elapsed) {
       ctx.save();
       ctx.beginPath();
       ctx.arc(midX, midY + size * 0.04, bulbR, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(23, 18, 15, 0.9)';
+      ctx.fillStyle = 'rgba(23, 18, 15, 0.92)';
       ctx.fill();
       ctx.clip();
 
       const levelY = midY + size * 0.04 + bulbR - fillRatio * (bulbR * 2);
       ctx.fillStyle = fillColor;
       ctx.fillRect(cx, levelY, size, size);
+
+      // Animated flask bubbles when receiving flow
+      if (cell.receivingFlow || fillRatio > 0.05) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        for (let b = 0; b < 3; b++) {
+          const bx = midX + Math.sin(elapsed * 3 + b * 2.1) * bulbR * 0.45;
+          const by = midY + size * 0.25 - ((elapsed * 22 + b * 11) % (bulbR * 1.4));
+          ctx.beginPath();
+          ctx.arc(bx, by, 2.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
       ctx.restore();
 
       const tempColor = cell.temperature >= 95 ? '#FF7846' : cell.temperature >= 70 ? '#FFD88A' : '#B7F5C7';
       ctx.strokeStyle = tempColor;
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.arc(midX, midY + size * 0.04, bulbR, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.fillStyle = '#FFF1D6';
-      ctx.font = `bold ${Math.max(9, Math.floor(size * 0.18))}px monospace`;
+      // Target fraction badge above bulb
+      ctx.fillStyle = fillColor;
+      ctx.font = `bold ${Math.max(7, Math.floor(size * 0.14))}px sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`${Math.round(cell.fill || 0)}%`, midX, midY + size * 0.04);
+      const label = cell.targetFraction === 'cyan' ? 'CYAN' : cell.targetFraction === 'amber' ? 'AMBR' : 'PURE';
+      ctx.fillText(label, midX, cy + size * 0.14);
+
+      ctx.fillStyle = '#FFF1D6';
+      ctx.font = `bold ${Math.max(9, Math.floor(size * 0.18))}px monospace`;
+      ctx.fillText(`${Math.round(cell.fill || 0)}%`, midX, midY + size * 0.06);
       break;
     }
     case 'cooler': {
