@@ -1,18 +1,22 @@
 import { Engine } from './engine.js';
 import { CavernBackground } from './background.js';
 import { ProgressionManager } from './progression.js';
+import { LEVELS } from './levels.js';
 
 const progression = new ProgressionManager();
 
 const appState = {
   activeScreen: 'menu',
+  currentLevelId: 1,
 };
 
 function showScreen(name) {
   appState.activeScreen = name;
   const menuEl = document.getElementById('screen-menu');
+  const levelsEl = document.getElementById('screen-levels');
   const gameEl = document.getElementById('screen-game');
   if (menuEl) menuEl.classList.toggle('hidden', name !== 'menu');
+  if (levelsEl) levelsEl.classList.toggle('hidden', name !== 'levels');
   if (gameEl) gameEl.classList.toggle('hidden', name !== 'game');
 }
 
@@ -24,6 +28,58 @@ function openModal(id) {
 function closeModal(id) {
   const modal = document.getElementById(id);
   if (modal) modal.classList.add('hidden');
+}
+
+function renderLevelCards(engine) {
+  const grid = document.getElementById('levels-grid');
+  const summary = document.getElementById('levels-summary-text');
+  if (!grid) return;
+
+  const totalStars = progression.getTotalStars();
+  if (summary) {
+    summary.textContent = `Stars Earned: ${totalStars} / ${LEVELS.length * 3} • Select any unlocked chamber`;
+  }
+
+  grid.innerHTML = '';
+  for (const level of LEVELS) {
+    const record = progression.getLevelRecord(level.id);
+    const unlocked = Boolean(record?.unlocked);
+    const completed = Boolean(record?.completed);
+    const stars = record?.stars || 0;
+    const bestScore = record?.bestScore || 0;
+
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = `level-card ${unlocked ? '' : 'locked'} ${completed ? 'completed' : ''}`.trim();
+    card.disabled = !unlocked;
+    card.dataset.levelId = String(level.id);
+
+    const starString = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+    const statusLabel = !unlocked ? '🔒 Locked' : completed ? '✓ Completed' : 'Available';
+
+    card.innerHTML = `
+      <div class="level-card-top">
+        <span class="level-badge">Level ${level.id}</span>
+        <span class="level-difficulty">${level.difficulty}</span>
+      </div>
+      <h3 class="level-name">${level.name}</h3>
+      <p class="level-theme">${level.theme}</p>
+      <div class="level-stats">
+        <span class="level-stars" aria-label="${stars} of 3 stars">${starString}</span>
+        <span>Best: ${bestScore}</span>
+        <span class="level-status-pill ${completed ? 'done' : ''}">${statusLabel}</span>
+      </div>
+    `;
+
+    card.addEventListener('click', () => {
+      if (!unlocked) return;
+      appState.currentLevelId = level.id;
+      showScreen('game');
+      engine.resize();
+    });
+
+    grid.appendChild(card);
+  }
 }
 
 function syncAudioUI() {
@@ -44,12 +100,18 @@ function syncAudioUI() {
 
 function bindMenuControls(engine) {
   document.getElementById('btn-play')?.addEventListener('click', () => {
+    appState.currentLevelId = progression.getHighestUnlockedLevel();
     showScreen('game');
     engine.resize();
   });
 
   document.getElementById('btn-levels')?.addEventListener('click', () => {
-    openModal('modal-how-to-play');
+    renderLevelCards(engine);
+    showScreen('levels');
+  });
+
+  document.getElementById('btn-levels-back')?.addEventListener('click', () => {
+    showScreen('menu');
   });
 
   document.getElementById('btn-how-to-play')?.addEventListener('click', () => {
@@ -103,6 +165,7 @@ function bindMenuControls(engine) {
   document.getElementById('btn-confirm-reset')?.addEventListener('click', () => {
     progression.resetProgress();
     document.getElementById('reset-confirm-box')?.classList.add('hidden');
+    renderLevelCards(engine);
   });
 
   document.querySelectorAll('[data-close-modal]').forEach((btn) => {
@@ -149,6 +212,7 @@ function initApp() {
   });
 
   bindMenuControls(engine);
+  renderLevelCards(engine);
   syncAudioUI();
   showScreen('menu');
   engine.start();
