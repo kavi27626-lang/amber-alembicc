@@ -1,11 +1,10 @@
 import { Engine } from './engine.js';
 import { CavernBackground } from './background.js';
+import { ProgressionManager } from './progression.js';
+
+const progression = new ProgressionManager();
 
 const appState = {
-  soundEnabled: true,
-  musicEnabled: true,
-  sfxEnabled: true,
-  volume: 0.7,
   activeScreen: 'menu',
 };
 
@@ -28,15 +27,19 @@ function closeModal(id) {
 }
 
 function syncAudioUI() {
+  const settings = progression.getSettings();
   const soundIcon = document.getElementById('menu-sound-icon');
   const soundLabel = document.getElementById('menu-sound-label');
   const musicBtn = document.getElementById('btn-toggle-music');
   const sfxBtn = document.getElementById('btn-toggle-sfx');
-  const anyOn = appState.musicEnabled || appState.sfxEnabled;
+  const volInput = document.getElementById('input-volume');
+
+  const anyOn = settings.musicEnabled || settings.sfxEnabled;
   if (soundIcon) soundIcon.textContent = anyOn ? '🔊' : '🔇';
   if (soundLabel) soundLabel.textContent = anyOn ? 'Sound On' : 'Muted';
-  if (musicBtn) musicBtn.textContent = appState.musicEnabled ? 'On' : 'Off';
-  if (sfxBtn) sfxBtn.textContent = appState.sfxEnabled ? 'On' : 'Off';
+  if (musicBtn) musicBtn.textContent = settings.musicEnabled ? 'On' : 'Off';
+  if (sfxBtn) sfxBtn.textContent = settings.sfxEnabled ? 'On' : 'Off';
+  if (volInput) volInput.value = String(Math.round(settings.volume * 100));
 }
 
 function bindMenuControls(engine) {
@@ -54,6 +57,7 @@ function bindMenuControls(engine) {
   });
 
   document.getElementById('btn-settings')?.addEventListener('click', () => {
+    document.getElementById('reset-confirm-box')?.classList.add('hidden');
     openModal('modal-settings');
   });
 
@@ -66,24 +70,39 @@ function bindMenuControls(engine) {
   });
 
   document.getElementById('btn-menu-sound')?.addEventListener('click', () => {
-    const turnOn = !(appState.musicEnabled || appState.sfxEnabled);
-    appState.musicEnabled = turnOn;
-    appState.sfxEnabled = turnOn;
+    const settings = progression.getSettings();
+    const turnOn = !(settings.musicEnabled || settings.sfxEnabled);
+    progression.updateSettings({ musicEnabled: turnOn, sfxEnabled: turnOn });
     syncAudioUI();
   });
 
   document.getElementById('btn-toggle-music')?.addEventListener('click', () => {
-    appState.musicEnabled = !appState.musicEnabled;
+    const settings = progression.getSettings();
+    progression.updateSettings({ musicEnabled: !settings.musicEnabled });
     syncAudioUI();
   });
 
   document.getElementById('btn-toggle-sfx')?.addEventListener('click', () => {
-    appState.sfxEnabled = !appState.sfxEnabled;
+    const settings = progression.getSettings();
+    progression.updateSettings({ sfxEnabled: !settings.sfxEnabled });
     syncAudioUI();
   });
 
   document.getElementById('input-volume')?.addEventListener('input', (e) => {
-    appState.volume = Number(e.target.value) / 100;
+    progression.updateSettings({ volume: Number(e.target.value) / 100 });
+  });
+
+  document.getElementById('btn-reset-progress')?.addEventListener('click', () => {
+    document.getElementById('reset-confirm-box')?.classList.remove('hidden');
+  });
+
+  document.getElementById('btn-cancel-reset')?.addEventListener('click', () => {
+    document.getElementById('reset-confirm-box')?.classList.add('hidden');
+  });
+
+  document.getElementById('btn-confirm-reset')?.addEventListener('click', () => {
+    progression.resetProgress();
+    document.getElementById('reset-confirm-box')?.classList.add('hidden');
   });
 
   document.querySelectorAll('[data-close-modal]').forEach((btn) => {
@@ -134,7 +153,7 @@ function initApp() {
   showScreen('menu');
   engine.start();
 
-  window.__AMBER_ALEMBIC__ = { engine, background, appState };
+  window.__AMBER_ALEMBIC__ = { engine, background, progression, appState };
 }
 
 document.addEventListener('DOMContentLoaded', initApp);
