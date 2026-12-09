@@ -4,6 +4,7 @@ import { ProgressionManager } from './progression.js';
 import { LEVELS } from './levels.js';
 import { UIManager } from './ui.js';
 import { GameController } from './game.js';
+import { InputController } from './input.js';
 
 const progression = new ProgressionManager();
 const ui = new UIManager();
@@ -140,6 +141,8 @@ function bindMenuAndHUDControls(engine) {
   });
 
   // Gameplay HUD & overlays
+  document.getElementById('btn-hint')?.addEventListener('click', () => game.requestHint());
+  document.getElementById('btn-activate-selected')?.addEventListener('click', () => game.activateSelected());
   document.getElementById('btn-pause')?.addEventListener('click', () => game.pause());
   document.getElementById('btn-restart')?.addEventListener('click', () => game.restartLevel());
   document.getElementById('btn-flow-toggle')?.addEventListener('click', () => game.toggleFlow());
@@ -201,6 +204,7 @@ function initApp() {
 
   const background = new CavernBackground(bgCanvas);
   const engine = new Engine(gameCanvas);
+  const input = new InputController(gameCanvas, game, ui);
 
   engine.onUpdate((dt) => {
     background.updateAndRender(dt);
@@ -217,7 +221,7 @@ function initApp() {
   ui.showScreen('menu');
   engine.start();
 
-  window.__AMBER_ALEMBIC__ = { engine, background, progression, ui, game };
+  window.__AMBER_ALEMBIC__ = { engine, background, progression, ui, game, input };
 }
 
 document.addEventListener('DOMContentLoaded', initApp);

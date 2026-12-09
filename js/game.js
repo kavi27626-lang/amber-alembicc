@@ -1,4 +1,5 @@
 import { getLevelById } from './levels.js';
+import { activateMechanism, drawMechanismCell, isInteractiveCell } from './physics.js';
 
 const DIR_VECTORS = [
   { dx: 0, dy: -1 }, // 0: North
@@ -134,6 +135,66 @@ export class GameController {
     this.syncHUD();
   }
 
+  handleCellPointer(col, row, { activateImmediately = false } = {}) {
+    if (this.status !== 'playing') return;
+    const cell = this.grid[row]?.[col];
+    if (!cell) return;
+
+    const alreadySelected = this.selected && this.selected.col === col && this.selected.row === row;
+    this.selected = { col, row };
+
+    if (activateImmediately || alreadySelected) {
+      this.activateSelected();
+    } else if (isInteractiveCell(cell)) {
+      this.ui?.showToast('Tap or click again to activate', 1100);
+    }
+  }
+
+  moveSelection(dc, dr) {
+    if (this.status !== 'playing') return;
+    if (!this.selected) {
+      this.selected = { col: 0, row: 0 };
+      return;
+    }
+    const nextCol = Math.max(0, Math.min(this.cols - 1, this.selected.col + dc));
+    const nextRow = Math.max(0, Math.min(this.rows - 1, this.selected.row + dr));
+    this.selected = { col: nextCol, row: nextRow };
+  }
+
+  activateSelected() {
+    if (this.status !== 'playing' || !this.selected) return false;
+    const cell = this.grid[this.selected.row]?.[this.selected.col];
+    const result = activateMechanism(cell, this.grid);
+    if (!result.changed) return false;
+
+    this.recordValidAction();
+    if (result.message) {
+      this.ui?.showToast(result.message, 1200);
+    }
+    this.syncHUD();
+    return true;
+  }
+
+  recordValidAction() {
+    this.actions += 1;
+    if (this.level?.maxActions && this.actions > this.level.maxActions) {
+      this.triggerGameOver(`Action limit exceeded (${this.level.maxActions} actions).`);
+    }
+  }
+
+  requestHint() {
+    if (this.status !== 'playing') return;
+    this.hintsUsed += 1;
+    this.ui?.setHintMessage(this.level?.tutorial?.[0] || 'Align conduits toward the condensation chamber.');
+  }
+
+  triggerGameOver(reason) {
+    if (this.status === 'lost' || this.status === 'won') return;
+    this.status = 'lost';
+    this.flowActive = false;
+    this.ui?.showGameOver(reason);
+  }
+
   getFlasks() {
     const flasks = [];
     for (let r = 0; r < this.rows; r++) {
@@ -265,7 +326,7 @@ export class GameController {
         const cx = x + c * tileSize;
         const cy = y + r * tileSize;
         const cell = this.grid[r][c];
-        this._drawCell(ctx, cell, cx, cy, tileSize, elapsed);
+        drawMechanismCell(ctx, cell, cx, cy, tileSize, elapsed);
       }
     }
 
@@ -284,36 +345,6 @@ export class GameController {
       ctx.fillRect(0, 0, width, height);
     }
     ctx.restore();
-  }
-
-  _drawCell(ctx, cell, cx, cy, size, elapsed) {
-    // Base grid tile
-    ctx.fillStyle = cell.type === 'wall' ? '#2c1d15' : '#231813';
-    ctx.fillRect(cx + 1, cy + 1, size - 2, size - 2);
-    ctx.strokeStyle = 'rgba(233, 162, 59, 0.1)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(cx + 0.5, cy + 0.5, size - 1, size - 1);
-
-    if (cell.type === 'wall') {
-      ctx.fillStyle = 'rgba(155, 87, 15, 0.22)';
-      ctx.fillRect(cx + 4, cy + 4, size - 8, size - 8);
-      return;
-    }
-
-    // Placeholder icon badge for Milestone 05 before full mechanism rendering in M06+
-    if (cell.type !== 'empty') {
-      const midX = cx + size / 2;
-      const midY = cy + size / 2;
-      ctx.fillStyle = 'rgba(233, 162, 59, 0.2)';
-      ctx.beginPath();
-      ctx.arc(midX, midY, size * 0.26, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#FFD88A';
-      ctx.font = `bold ${Math.max(10, Math.floor(size * 0.24))}px sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(cell.type[0].toUpperCase(), midX, midY + Math.sin(elapsed * 2) * 0.5);
-    }
   }
 }
 
