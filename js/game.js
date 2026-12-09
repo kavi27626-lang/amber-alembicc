@@ -4,6 +4,7 @@ import { GravityController } from './gravity.js';
 import { VaporSimulator } from './vapor.js';
 import { AlchemyProcessor } from './alchemy.js';
 import { TemperatureController } from './temperature.js';
+import { ResinManager } from './resin.js';
 
 const DIR_VECTORS = [
   { dx: 0, dy: -1 }, // 0: North
@@ -39,12 +40,12 @@ export class GameController {
     this.vaporSim = new VaporSimulator();
     this.alchemy = new AlchemyProcessor();
     this.temperatureCtrl = new TemperatureController();
+    this.resinManager = new ResinManager();
     this.overheatedEver = false;
     this.resinContaminated = false;
     this.score = 0;
 
     this.particles = [];
-    this.resinDrips = [];
     this.movableBlocks = [];
     this.transitionAlpha = 0;
     this._boardRect = { x: 0, y: 0, size: 480, tileSize: 64 };
@@ -70,7 +71,6 @@ export class GameController {
     this.score = 0;
     this.selected = null;
     this.particles = [];
-    this.resinDrips = [];
     this.transitionAlpha = 1;
 
     this.grid = Array.from({ length: this.rows }, (_, row) =>
@@ -109,6 +109,7 @@ export class GameController {
 
     this.movableBlocks = (def.movableBlocks || []).map((b) => ({ ...b }));
     this.gravityController.stepMovableObjects(this.movableBlocks, this.grid);
+    this.resinManager.reset(def.resinEmitters || []);
 
     this.ui?.hideAllOverlays();
     const introHint = def.tutorial?.[0] || def.objective;
@@ -246,7 +247,7 @@ export class GameController {
         if (this.grid[r][c].resinHardened) hardenedCount++;
       }
     }
-    const activeDrips = this.resinDrips.length;
+    const activeDrips = this.resinManager.drips.length;
     if (hardenedCount >= 2 || activeDrips >= 2) {
       return { level: 'high', label: `High (${hardenedCount})` };
     }
@@ -358,6 +359,21 @@ export class GameController {
       return;
     }
 
+    if (this.flowActive) {
+      const resinRes = this.resinManager.update(
+        this.grid,
+        this.gravityController.getVector(),
+        this.movableBlocks,
+        dt
+      );
+      if (resinRes.hardenedCells.length > 0) {
+        this.ui?.showToast('Resin hardened on a conduit!', 1400);
+      }
+      if (resinRes.hitActiveVapor) {
+        this.resinContaminated = true;
+      }
+    }
+
     const evalRes = this.alchemy.evaluateCompletion(this.getFlasks(), this.level, this.getCoreCell());
     if (evalRes.completed) {
       this.completeLevel();
@@ -425,8 +441,9 @@ export class GameController {
       }
     }
 
-    // Vapor stream particles
+    // Vapor stream particles & resin drips
     this.vaporSim.renderParticles(ctx, this.particles, this._boardRect);
+    this.resinManager.render(ctx, this._boardRect, elapsed);
 
     // Movable amber counterweights
     for (const block of this.movableBlocks) {
