@@ -5,6 +5,7 @@ import { VaporSimulator } from './vapor.js';
 import { AlchemyProcessor } from './alchemy.js';
 import { TemperatureController } from './temperature.js';
 import { ResinManager } from './resin.js';
+import { ScoringManager } from './scoring.js';
 
 const DIR_VECTORS = [
   { dx: 0, dy: -1 }, // 0: North
@@ -72,6 +73,7 @@ export class GameController {
     this.selected = null;
     this.particles = [];
     this.transitionAlpha = 1;
+    this._coreReadyNotified = false;
 
     this.grid = Array.from({ length: this.rows }, (_, row) =>
       Array.from({ length: this.cols }, (_, col) => ({
@@ -207,7 +209,53 @@ export class GameController {
   requestHint() {
     if (this.status !== 'playing') return;
     this.hintsUsed += 1;
-    this.ui?.setHintMessage(this.level?.tutorial?.[0] || 'Align conduits toward the condensation chamber.');
+
+    const freeLeft = Math.max(0, (this.level?.freeHints ?? 1) - this.hintsUsed);
+    const hintText = this._computeTacticalHint();
+    const suffix = this.hintsUsed > (this.level?.freeHints ?? 1)
+      ? ' (-40 score penalty)'
+      : ` (${freeLeft} free hint${freeLeft === 1 ? '' : 's'} left)`;
+
+    this.ui?.setHintMessage(`Hint: ${hintText}`);
+    this.ui?.showToast(`Hint applied${suffix}`, 1800);
+  }
+
+  _computeTacticalHint() {
+    // 1. Check for critical/warning flask temperature
+    const flasks = this.getFlasks();
+    const hotFlask = flasks.find((f) => f.temperature >= 70);
+    if (hotFlask) {
+      return `Flask ${hotFlask.flaskId || ''} is heating (${Math.round(hotFlask.temperature)}°C). Activate an adjacent Cooling Valve (❄) or Flow Regulator (REG).`;
+    }
+
+    // 2. Check for hardened resin clogs
+    for (let r = 0; r < this.rows; r++) {
+      for (let c = 0; c < this.cols; c++) {
+        if (this.grid[r][c].resinHardened) {
+          return `Resin clogged conduit at (${c + 1}, ${r + 1}). Use a nearby Purge Valve (CLR) or route around it.`;
+        }
+      }
+    }
+
+    // 3. Check Eternal Core readiness in Level 6
+    const core = this.getCoreCell();
+    if (core && this.level?.requiresCore) {
+      const evalRes = this.alchemy.evaluateCompletion(flasks, this.level, core);
+      if (evalRes.readyForCore && !core.coreActivated) {
+        return `All flasks are pure! Select and activate the Eternal Alembic Core at (${core.col + 1}, ${core.row + 1}).`;
+      }
+    }
+
+    // 4. Level-specific step hint or flow ignition reminder
+    const hints = this.level?.hints || this.level?.tutorial || [];
+    if (hints.length > 0) {
+      const idx = Math.min(hints.length - 1, this.hintsUsed - 1);
+      return hints[idx];
+    }
+
+    return this.flowActive
+      ? 'Trace the glowing vapor stream and adjust valves to guide separated fractions into matching flasks.'
+      : 'Align rotatable conduits toward the Condensation Chamber, then press Space or Ignite Flow.';
   }
 
   triggerGameOver(reason) {
@@ -296,14 +344,26 @@ export class GameController {
     this.status = 'won';
     this.flowActive = false;
     const purity = this.getOverallPurity();
+    const breakdown = ScoringManager.calculate({
+      purity,
+      minPurity: this.level.minPurity,
+      actions: this.actions,
+      parActions: this.level.parActions || 10,
+      overheatedEver: this.overheatedEver,
+      resinContaminated: this.resinContaminated,
+      hintsUsed: this.hintsUsed,
+      freeHints: this.level.freeHints ?? 1,
+      timeSeconds: this.elapsedTime,
+      targetTime: this.level.targetTime || 120,
+    });
     const summary = {
       levelId: this.level.id,
       purity,
       actions: this.actions,
       timeSeconds: this.elapsedTime,
-      bonusPoints: Math.max(0, Math.round((purity - this.level.minPurity) * 10)),
-      totalScore: 500 + Math.max(0, Math.round((purity - this.level.minPurity) * 10)),
-      stars: purity >= this.level.minPurity + 15 ? 3 : purity >= this.level.minPurity + 5 ? 2 : 1,
+      bonusPoints: breakdown.bonusPoints,
+      totalScore: breakdown.totalScore,
+      stars: breakdown.stars,
       isFinalVictory: this.level.id === 6,
     };
     this.score = summary.totalScore;
@@ -374,11 +434,39 @@ export class GameController {
       }
     }
 
-    const evalRes = this.alchemy.evaluateCompletion(this.getFlasks(), this.level, this.getCoreCell());
+    const flasks = this.getFlasks();
+    const contaminatedFull = flasks.find((f) => f.fill >= 99.5 && f.purity < (this.level?.minPurity || 70));
+    if (contaminatedFull) {
+      this.triggerGameOver(
+        `Flask ${contaminatedFull.flaskId || ''} filled with contaminated elixir (${Math.round(contaminatedFull.purity)}% purity, needs ${this.level.minPurity}%). Route vapor through the Condensation Chamber cleanly!`
+      );
+      return;
+    }
+
+    const evalRes = this.alchemy.evaluateCompletion(flasks, this.level, this.getCoreCell());
     if (evalRes.completed) {
       this.completeLevel();
       return;
     }
+
+    if (evalRes.readyForCore && this.level?.requiresCore && !this._coreReadyNotified) {
+      this._coreReadyNotified = true;
+      this.ui?.showToast('Flasks pure! Activate the Eternal Alembic Core!', 2400);
+    }
+
+    // Live projected score preview in HUD
+    this.score = ScoringManager.calculate({
+      purity: evalRes.averagePurity,
+      minPurity: this.level?.minPurity || 70,
+      actions: this.actions,
+      parActions: this.level?.parActions || 10,
+      overheatedEver: this.overheatedEver,
+      resinContaminated: this.resinContaminated,
+      hintsUsed: this.hintsUsed,
+      freeHints: this.level?.freeHints ?? 1,
+      timeSeconds: this.elapsedTime,
+      targetTime: this.level?.targetTime || 120,
+    }).totalScore;
 
     this.syncHUD();
   }
