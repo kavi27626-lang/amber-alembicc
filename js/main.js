@@ -5,10 +5,12 @@ import { LEVELS } from './levels.js';
 import { UIManager } from './ui.js';
 import { GameController } from './game.js';
 import { InputController } from './input.js';
+import { AudioManager } from './audio.js';
 
 const progression = new ProgressionManager();
+const audio = new AudioManager(progression);
 const ui = new UIManager();
-const game = new GameController({ ui, progression });
+const game = new GameController({ ui, progression, audio });
 
 function renderLevelCards(engine) {
   const grid = document.getElementById('levels-grid');
@@ -64,6 +66,7 @@ function startLevel(levelId, engine) {
   ui.showScreen('game');
   engine.resize();
   game.loadLevel(levelId);
+  audio.startAmbience('cavern');
 }
 
 function syncAudioUI() {
@@ -80,6 +83,7 @@ function syncAudioUI() {
   if (musicBtn) musicBtn.textContent = settings.musicEnabled ? 'On' : 'Off';
   if (sfxBtn) sfxBtn.textContent = settings.sfxEnabled ? 'On' : 'Off';
   if (volInput) volInput.value = String(Math.round(settings.volume * 100));
+  audio.syncSettings();
 }
 
 function bindMenuAndHUDControls(engine) {
@@ -114,6 +118,7 @@ function bindMenuAndHUDControls(engine) {
     const settings = progression.getSettings();
     progression.updateSettings({ musicEnabled: !settings.musicEnabled });
     syncAudioUI();
+    if (!settings.musicEnabled) audio.startAmbience(game.status === 'playing' ? 'cavern' : 'menu');
   });
 
   document.getElementById('btn-toggle-sfx')?.addEventListener('click', () => {
@@ -124,6 +129,7 @@ function bindMenuAndHUDControls(engine) {
 
   document.getElementById('input-volume')?.addEventListener('input', (e) => {
     progression.updateSettings({ volume: Number(e.target.value) / 100 });
+    audio.syncSettings();
   });
 
   document.getElementById('btn-reset-progress')?.addEventListener('click', () => {
@@ -154,6 +160,7 @@ function bindMenuAndHUDControls(engine) {
   document.getElementById('btn-pause-menu')?.addEventListener('click', () => {
     game.status = 'idle';
     ui.hideAllOverlays();
+    audio.startAmbience('menu');
     ui.showScreen('menu');
   });
 
@@ -179,6 +186,7 @@ function bindMenuAndHUDControls(engine) {
   document.getElementById('btn-gameover-menu')?.addEventListener('click', () => {
     game.status = 'idle';
     ui.hideAllOverlays();
+    audio.startAmbience('menu');
     ui.showScreen('menu');
   });
 
@@ -219,9 +227,11 @@ function initApp() {
   renderLevelCards(engine);
   syncAudioUI();
   ui.showScreen('menu');
+  audio.startAmbience('menu');
+  document.addEventListener('pointerdown', () => audio.unlock(), { once: true });
   engine.start();
 
-  window.__AMBER_ALEMBIC__ = { engine, background, progression, ui, game, input };
+  window.__AMBER_ALEMBIC__ = { engine, background, progression, ui, game, input, audio };
 }
 
 document.addEventListener('DOMContentLoaded', initApp);

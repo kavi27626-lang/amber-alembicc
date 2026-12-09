@@ -22,9 +22,10 @@ export class GameController {
   /**
    * @param {object} deps
    */
-  constructor({ ui, progression }) {
+  constructor({ ui, progression, audio = null }) {
     this.ui = ui;
     this.progression = progression;
+    this.audio = audio;
 
     this.level = null;
     this.cols = 6;
@@ -141,6 +142,7 @@ export class GameController {
   toggleFlow() {
     if (this.status !== 'playing') return;
     this.flowActive = !this.flowActive;
+    this.audio?.playFlowToggle(this.flowActive);
     this.syncHUD();
   }
 
@@ -186,6 +188,7 @@ export class GameController {
       }
     }
 
+    this.audio?.playRotate();
     this.recordValidAction();
     if (result.message) {
       this.ui?.showToast(result.message, 1200);
@@ -199,6 +202,7 @@ export class GameController {
     const shift = this.gravityController.registerAction();
     if (shift.rotated) {
       this.gravityController.stepMovableObjects(this.movableBlocks, this.grid);
+      this.audio?.playGravityShift();
       this.ui?.showToast(`Gravity rotated clockwise → ${shift.direction.toUpperCase()}`, 1600);
     }
     if (this.level?.maxActions && this.actions > this.level.maxActions) {
@@ -375,6 +379,9 @@ export class GameController {
     });
     if (summary.isFinalVictory) {
       this.progression?.unlockAllLevels();
+      this.audio?.playVictory();
+    } else {
+      this.audio?.playLevelComplete();
     }
     this.syncHUD();
     this.ui?.showCompletion(summary);
@@ -394,6 +401,9 @@ export class GameController {
       reachedFlasks = flowResult.reachedFlasks;
       this.vaporSim.updateParticles(this.particles, dt);
       const alchRes = this.alchemy.processDeliveries(reachedFlasks, dt);
+      if (reachedFlasks.length > 0) {
+        this.audio?.playBubble();
+      }
       if (alchRes.contaminated) {
         this.resinContaminated = true;
       }
@@ -410,6 +420,9 @@ export class GameController {
     );
     if (tempState.anyCritical) {
       this.overheatedEver = true;
+      this.audio?.playWarning();
+    } else if (tempState.anyWarning) {
+      this.audio?.playWarning();
     }
     if (tempState.overheatedFlask) {
       this.overheatedEver = true;
@@ -427,6 +440,7 @@ export class GameController {
         dt
       );
       if (resinRes.hardenedCells.length > 0) {
+        this.audio?.playResinImpact();
         this.ui?.showToast('Resin hardened on a conduit!', 1400);
       }
       if (resinRes.hitActiveVapor) {
