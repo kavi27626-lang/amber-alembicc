@@ -1,34 +1,77 @@
+const PORTS = {
+  N: [true, false, false, false],
+  E: [false, true, false, false],
+  S: [false, false, true, false],
+  W: [false, false, false, true],
+  H: [false, true, false, true],      // East - West
+  V: [true, false, true, false],      // North - South
+  NE: [true, true, false, false],     // North - East (rot 1 -> SE, rot 2 -> SW, rot 3 -> NW)
+  ESW: [false, true, true, true],     // East - South - West
+  NES: [true, true, true, false],     // North - East - South
+  ALL: [true, true, true, true],
+};
+
+function tile(col, row, type, extra = {}) {
+  return { col, row, type, ...extra };
+}
+
 /**
- * Level metadata and configuration registry for all 6 playable chambers.
- * Full puzzle layouts are attached as each chamber is engineered.
+ * Complete configuration for all 6 playable chambers.
  */
 export const LEVELS = [
+  // ==========================================================================
+  // LEVEL 1 — THE FIRST DISTILLATION (Easy, >=70% purity)
+  // ==========================================================================
   {
     id: 1,
     name: 'THE FIRST DISTILLATION',
     difficulty: 'Easy',
     theme: 'Beginner Amber Cavern',
     story: 'The apprentice discovers an abandoned amber laboratory and learns the basics of vapor condensation.',
-    objective: 'Guide vapor through the condenser into the Amber Flask (>=70% purity).',
+    objective: 'Route vapor through the Condensation Chamber (C) into the Flask (>=70% purity).',
     minPurity: 70,
-    parActions: 6,
-    targetTime: 90,
+    parActions: 4,
+    targetTime: 85,
     maxActions: null,
     freeHints: 2,
+    heatMultiplier: 0.65,
     tutorial: [
-      'Click or tap a rotatable pipe segment to align the glowing vapor path.',
-      'Press Space or tap Ignite Flow to release alchemical vapor from the boiler.',
-      'Route vapor through the Condensation Chamber (C) before entering the Flask.',
-      'Watch the Flask Temperature gauge and reach 70%+ purity to complete the elixir.',
+      'Click or tap the misaligned pipe at (2,3), switch the Valve at (3,3) East, and align (5,3) to reach the Flask.',
+      'Press Space or tap Ignite Flow once the conduit is aligned.',
+    ],
+    hints: [
+      'Click (2, 3) twice to rotate the vertical pipe horizontal.',
+      'Switch the Directional Valve at (3, 3) so its amber pointer aims East toward the Condenser (C), avoiding the raw South bypass.',
+      'Rotate (5, 3) horizontal, then press Space / Ignite Flow. Activate the Cooler (❄) above the Flask if it gets warm.',
     ],
     cols: 6,
     rows: 5,
-    tiles: [],
+    tiles: [
+      // Cavern walls
+      tile(0, 0, 'wall'), tile(1, 0, 'wall'), tile(2, 0, 'wall'), tile(3, 0, 'wall'), tile(4, 0, 'wall'), tile(5, 0, 'wall'),
+      tile(0, 4, 'wall'), tile(1, 4, 'wall'), tile(5, 4, 'wall'),
+      // Boiler -> Rotator -> Valve -> Condenser -> Rotator -> Flask
+      tile(0, 2, 'boiler', { ports: PORTS.E, emitFraction: 'mixed' }),
+      tile(1, 2, 'rotator', { ports: PORTS.V, rotation: 0, locked: false }), // Needs 1 rot -> H
+      tile(2, 2, 'valve', { ports: PORTS.ESW, valveDirs: [2, 1], valveIndex: 0 }), // Starts South (wrong raw route), switch to East (1)
+      tile(3, 2, 'condenser', { ports: PORTS.H, splitMode: 'purify' }),
+      tile(4, 2, 'rotator', { ports: PORTS.V, rotation: 0, locked: false }), // Needs 1 rot -> H
+      tile(5, 2, 'flask', { ports: [false, false, true, true], flaskId: 'F1', targetFraction: 'pure' }),
+      // Optional Cooling Valve above Flask
+      tile(5, 1, 'cooler', { active: false }),
+      // Wrong uncondensed lower bypass (teaches condensation necessity)
+      tile(2, 3, 'pipe', { ports: [true, true, false, false] }), // N-E
+      tile(3, 3, 'pipe', { ports: PORTS.H }),
+      tile(4, 3, 'pipe', { ports: PORTS.H }),
+      tile(5, 3, 'pipe', { ports: [true, false, false, true] }), // N-W into Flask South port
+    ],
     resinEmitters: [],
     movableBlocks: [],
-    gates: [],
-    switches: [],
   },
+
+  // ==========================================================================
+  // LEVEL 2 — THE RESIN MAZE (Easy-Medium, >=75% purity)
+  // ==========================================================================
   {
     id: 2,
     name: 'THE RESIN MAZE',
@@ -37,22 +80,54 @@ export const LEVELS = [
     story: 'Dripping resin hardens along the upper conduits while gravity begins to shift every five actions.',
     objective: 'Bypass or purge resin blocks and condense >=75% pure elixir.',
     minPurity: 75,
-    parActions: 10,
-    targetTime: 120,
+    parActions: 8,
+    targetTime: 115,
     maxActions: null,
     freeHints: 2,
+    heatMultiplier: 0.85,
     tutorial: [
-      'Every 5th valid mechanism action rotates gravity 90° clockwise.',
-      'Amber resin drips fall with gravity and harden on impact—use Purge Valves or reroute paths.',
+      'Resin blocks (2,3)! Either purge it with the CLR valve at (3,2) or switch the Valve at (2,3) South into the lower maze.',
+      'Remember: every 5th valid mechanism action rotates gravity 90° clockwise.',
+    ],
+    hints: [
+      'Flip the Valve at (2, 3) to point South (down) toward the open lower maze—or activate the Purge Valve (CLR) at (3, 2).',
+      'Align the lower maze elbows at (2, 4), (3, 4), (4, 4), and (5, 4) so vapor flows into (5, 3).',
+      'Rotate (5, 3) so its T-junction feeds East through the Condenser (C) at (6, 3) into the Flask.',
     ],
     cols: 7,
     rows: 6,
-    tiles: [],
-    resinEmitters: [],
+    tiles: [
+      tile(0, 0, 'wall'), tile(1, 0, 'wall'), tile(6, 0, 'wall'),
+      tile(0, 5, 'wall'), tile(6, 5, 'wall'),
+      // Boiler
+      tile(0, 2, 'boiler', { ports: PORTS.E, emitFraction: 'mixed' }),
+      // Branching Valve
+      tile(1, 2, 'valve', { ports: PORTS.ESW, valveDirs: [1, 2], valveIndex: 0 }), // Starts pointing East into resin
+      // Upper resin-clogged route + Purge Valve above it
+      tile(2, 1, 'purger', { active: false }),
+      tile(2, 2, 'pipe', { ports: PORTS.H, resinHardened: true }),
+      tile(3, 2, 'rotator', { ports: PORTS.V, rotation: 0, locked: false }), // Needs 1 rot -> H
+      // Junction before Condenser
+      tile(4, 2, 'rotator', { ports: PORTS.ESW, rotation: 1, locked: false }), // Rotate to rot 0 (E-S-W) or rot 2
+      tile(5, 2, 'condenser', { ports: PORTS.H, splitMode: 'purify' }),
+      tile(6, 2, 'flask', { ports: PORTS.W, flaskId: 'F1', targetFraction: 'pure' }),
+      tile(6, 1, 'cooler', { active: false }),
+      // Lower maze route
+      tile(1, 3, 'rotator', { ports: PORTS.NE, rotation: 2, locked: false }), // Needs 2 rot -> NE
+      tile(2, 3, 'rotator', { ports: PORTS.V, rotation: 0, locked: false }),  // Needs 1 rot -> H
+      tile(3, 3, 'rotator', { ports: PORTS.V, rotation: 0, locked: false }),  // Needs 1 rot -> H
+      tile(4, 3, 'rotator', { ports: PORTS.NE, rotation: 1, locked: false }), // Needs 2 rot -> NW (rot 3)
+      // Wrong contaminated branch at bottom
+      tile(1, 4, 'pipe', { ports: PORTS.H }),
+      tile(2, 4, 'pipe', { ports: PORTS.H }),
+    ],
+    resinEmitters: [
+      { col: 4, row: 0, interval: 8.5, initialDelay: 4.5 },
+    ],
     movableBlocks: [],
-    gates: [],
-    switches: [],
   },
+
+  // Placeholder schemas for Levels 3-6 (implemented in Milestones 14 & 15)
   {
     id: 3,
     name: 'THE TWIN FLASK EXPERIMENT',
@@ -65,17 +140,12 @@ export const LEVELS = [
     targetTime: 150,
     maxActions: 22,
     freeHints: 2,
-    tutorial: [
-      'Condensation Chambers split Light Cyan vapor against gravity and Amber vapor with gravity.',
-      'Use Directional Valves and Cooling Valves to protect both flasks from overheating.',
-    ],
+    tutorial: ['Condensation Chambers split Light Cyan vapor against gravity and Amber vapor with gravity.'],
     cols: 7,
     rows: 7,
     tiles: [],
     resinEmitters: [],
     movableBlocks: [],
-    gates: [],
-    switches: [],
   },
   {
     id: 4,
@@ -89,16 +159,12 @@ export const LEVELS = [
     targetTime: 170,
     maxActions: 26,
     freeHints: 1,
-    tutorial: [
-      'Shift gravity so movable amber blocks slide onto Pressure Switches to unlock Amber Gates.',
-    ],
+    tutorial: ['Shift gravity so movable amber blocks slide onto Pressure Switches to unlock Amber Gates.'],
     cols: 8,
     rows: 7,
     tiles: [],
     resinEmitters: [],
     movableBlocks: [],
-    gates: [],
-    switches: [],
   },
   {
     id: 5,
@@ -112,16 +178,12 @@ export const LEVELS = [
     targetTime: 185,
     maxActions: 28,
     freeHints: 1,
-    tutorial: [
-      'Engage Flow Regulators and Cooling Valves before vapor enters furnace-heated conduits.',
-    ],
+    tutorial: ['Engage Flow Regulators and Cooling Valves before vapor enters furnace-heated conduits.'],
     cols: 8,
     rows: 8,
     tiles: [],
     resinEmitters: [],
     movableBlocks: [],
-    gates: [],
-    switches: [],
   },
   {
     id: 6,
@@ -136,16 +198,12 @@ export const LEVELS = [
     maxActions: 34,
     freeHints: 1,
     requiresCore: true,
-    tutorial: [
-      'Fill all target flasks at >=95% purity, then activate the Eternal Alembic Core.',
-    ],
+    tutorial: ['Fill all target flasks at >=95% purity, then activate the Eternal Alembic Core.'],
     cols: 9,
     rows: 8,
     tiles: [],
     resinEmitters: [],
     movableBlocks: [],
-    gates: [],
-    switches: [],
   },
 ];
 
