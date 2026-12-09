@@ -242,6 +242,14 @@ function initApp() {
   engine.start();
 
   window.__AMBER_ALEMBIC__ = { engine, background, progression, ui, game, input, audio };
+
+  if (
+    typeof navigator !== 'undefined' &&
+    'serviceWorker' in navigator &&
+    (location.protocol === 'http:' || location.protocol === 'https:')
+  ) {
+    navigator.serviceWorker.register('./service-worker.js').catch(() => {});
+  }
 }
 
 document.addEventListener('DOMContentLoaded', initApp);

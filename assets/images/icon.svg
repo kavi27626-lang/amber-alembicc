@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="40%" r="70%">
+      <stop offset="0%" stop-color="#39251B" />
+      <stop offset="100%" stop-color="#17120F" />
+    </radialGradient>
+    <radialGradient id="elixir" cx="50%" cy="55%" r="55%">
+      <stop offset="0%" stop-color="#FFD88A" />
+      <stop offset="55%" stop-color="#E9A23B" />
+      <stop offset="100%" stop-color="#9B570F" />
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#bg)" />
+  <circle cx="256" cy="272" r="176" fill="none" stroke="#E9A23B" stroke-width="10" stroke-opacity="0.45" />
+  <path d="M214 94 H298 V154 L368 292 A122 122 0 1 1 144 292 L214 154 Z" fill="rgba(23,18,15,0.85)" stroke="#FFD88A" stroke-width="14" stroke-linejoin="round" />
+  <path d="M170 308 Q256 274 342 308 A100 100 0 1 1 170 308 Z" fill="url(#elixir)" />
+  <circle cx="232" cy="240" r="14" fill="#8CE7E8" />
+  <circle cx="276" cy="204" r="10" fill="#B7F5C7" />
+  <circle cx="248" cy="164" r="8" fill="#FFD88A" />
+  <path d="M298 134 C372 134 398 182 398 238" fill="none" stroke="#8CE7E8" stroke-width="12" stroke-linecap="round" />
+</svg>

@@ -1,0 +1,19 @@
+{
+  "name": "Amber Alembic",
+  "short_name": "Amber Alembic",
+  "description": "2D Fantasy Alchemy Puzzle Adventure set in unstable fossilized amber caverns.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#17120F",
+  "theme_color": "#9B570F",
+  "icons": [
+    {
+      "src": "./assets/images/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
