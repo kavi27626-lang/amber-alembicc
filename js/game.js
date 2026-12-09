@@ -1,0 +1,320 @@
+import { getLevelById } from './levels.js';
+
+const DIR_VECTORS = [
+  { dx: 0, dy: -1 }, // 0: North
+  { dx: 1, dy: 0 },  // 1: East
+  { dx: 0, dy: 1 },  // 2: South
+  { dx: -1, dy: 0 }, // 3: West
+];
+
+/**
+ * Central gameplay state and procedural Canvas board renderer.
+ * Coordinates grid tiles, selection, live status, and level lifecycle.
+ */
+export class GameController {
+  /**
+   * @param {object} deps
+   */
+  constructor({ ui, progression }) {
+    this.ui = ui;
+    this.progression = progression;
+
+    this.level = null;
+    this.cols = 6;
+    this.rows = 5;
+    this.grid = [];
+    this.selected = null;
+
+    this.status = 'idle'; // 'idle' | 'playing' | 'paused' | 'won' | 'lost'
+    this.flowActive = false;
+    this.actions = 0;
+    this.elapsedTime = 0;
+    this.hintsUsed = 0;
+    this.gravity = 'down';
+    this.gravityAnimAngle = 0;
+    this.overheatedEver = false;
+    this.resinContaminated = false;
+    this.score = 0;
+
+    this.particles = [];
+    this.resinDrips = [];
+    this.movableBlocks = [];
+    this.transitionAlpha = 0;
+    this._boardRect = { x: 0, y: 0, size: 480, tileSize: 64 };
+  }
+
+  /**
+   * Loads and initializes a level cleanly from its static definition.
+   * @param {number} levelId
+   */
+  loadLevel(levelId) {
+    const def = getLevelById(levelId);
+    this.level = def;
+    this.cols = def.cols;
+    this.rows = def.rows;
+    this.status = 'playing';
+    this.flowActive = false;
+    this.actions = 0;
+    this.elapsedTime = 0;
+    this.hintsUsed = 0;
+    this.gravity = 'down';
+    this.gravityAnimAngle = 0;
+    this.overheatedEver = false;
+    this.resinContaminated = false;
+    this.score = 0;
+    this.selected = null;
+    this.particles = [];
+    this.resinDrips = [];
+    this.transitionAlpha = 1;
+
+    this.grid = Array.from({ length: this.rows }, (_, row) =>
+      Array.from({ length: this.cols }, (_, col) => ({
+        col,
+        row,
+        type: 'empty',
+        ports: [false, false, false, false],
+        rotation: 0,
+        locked: true,
+        fraction: 'mixed',
+        valveDirs: [1, 2],
+        valveIndex: 0,
+        channelId: 'A',
+        isOpen: false,
+        pressed: false,
+        flaskId: null,
+        targetFraction: 'pure',
+        fill: 0,
+        purity: 100,
+        temperature: 26,
+        maxTemp: 120,
+        active: false,
+        targetIds: [],
+        resinHardened: false,
+        coreActivated: false,
+        receivingFlow: false,
+      }))
+    );
+
+    for (const tileDef of def.tiles || []) {
+      if (tileDef.row >= 0 && tileDef.row < this.rows && tileDef.col >= 0 && tileDef.col < this.cols) {
+        Object.assign(this.grid[tileDef.row][tileDef.col], structuredClone(tileDef));
+      }
+    }
+
+    this.movableBlocks = (def.movableBlocks || []).map((b) => ({ ...b }));
+
+    this.ui?.hideAllOverlays();
+    const introHint = def.tutorial?.[0] || def.objective;
+    this.ui?.setHintMessage(introHint);
+    this.syncHUD();
+  }
+
+  restartLevel() {
+    if (this.level) {
+      this.loadLevel(this.level.id);
+      this.ui?.showToast('Chamber reset');
+    }
+  }
+
+  pause() {
+    if (this.status !== 'playing') return;
+    this.status = 'paused';
+    this.ui?.showOverlay('pause');
+  }
+
+  resume() {
+    if (this.status !== 'paused') return;
+    this.status = 'playing';
+    this.ui?.hideAllOverlays();
+  }
+
+  toggleFlow() {
+    if (this.status !== 'playing') return;
+    this.flowActive = !this.flowActive;
+    this.syncHUD();
+  }
+
+  getFlasks() {
+    const flasks = [];
+    for (let r = 0; r < this.rows; r++) {
+      for (let c = 0; c < this.cols; c++) {
+        if (this.grid[r][c].type === 'flask') flasks.push(this.grid[r][c]);
+      }
+    }
+    return flasks;
+  }
+
+  getOverallPurity() {
+    const flasks = this.getFlasks();
+    if (!flasks.length) return 100;
+    const sum = flasks.reduce((acc, f) => acc + f.purity, 0);
+    return sum / flasks.length;
+  }
+
+  getMaxFlaskTemp() {
+    const flasks = this.getFlasks();
+    if (!flasks.length) return 26;
+    return Math.max(...flasks.map((f) => f.temperature));
+  }
+
+  getResinDangerStatus() {
+    let hardenedCount = 0;
+    for (let r = 0; r < this.rows; r++) {
+      for (let c = 0; c < this.cols; c++) {
+        if (this.grid[r][c].resinHardened) hardenedCount++;
+      }
+    }
+    const activeDrips = this.resinDrips.length;
+    if (hardenedCount >= 2 || activeDrips >= 2) {
+      return { level: 'high', label: `High (${hardenedCount})` };
+    }
+    if (hardenedCount === 1 || activeDrips === 1 || (this.level?.resinEmitters?.length || 0) > 0) {
+      return { level: 'medium', label: hardenedCount > 0 ? `Clog (${hardenedCount})` : 'Watch' };
+    }
+    return { level: 'low', label: 'Clear' };
+  }
+
+  getHUDSnapshot() {
+    const resin = this.getResinDangerStatus();
+    const untilShift = 5 - (this.actions % 5);
+    return {
+      levelId: this.level?.id || 1,
+      difficulty: this.level?.difficulty || 'Easy',
+      levelName: this.level?.name || '',
+      objective: this.level?.objective || '',
+      minPurity: this.level?.minPurity || 70,
+      actions: this.actions,
+      maxActions: this.level?.maxActions || null,
+      gravity: this.gravity,
+      untilShift,
+      maxFlaskTemp: this.getMaxFlaskTemp(),
+      resinDangerLevel: resin.level,
+      resinDangerLabel: resin.label,
+      purity: this.getOverallPurity(),
+      score: this.score,
+      flowActive: this.flowActive,
+    };
+  }
+
+  syncHUD() {
+    this.ui?.updateHUD(this.getHUDSnapshot());
+  }
+
+  update(dt) {
+    if (this.transitionAlpha > 0) {
+      this.transitionAlpha = Math.max(0, this.transitionAlpha - dt * 2.5);
+    }
+    if (this.status !== 'playing') return;
+    if (this.flowActive) {
+      this.elapsedTime += dt;
+    }
+    this.syncHUD();
+  }
+
+  /**
+   * Computes pixel layout for the centered grid inside the Canvas.
+   */
+  computeBoardMetrics(width, height) {
+    const pad = 16;
+    const availW = Math.max(100, width - pad * 2);
+    const availH = Math.max(100, height - pad * 2);
+    const tileSize = Math.floor(Math.min(availW / this.cols, availH / this.rows));
+    const boardW = tileSize * this.cols;
+    const boardH = tileSize * this.rows;
+    const x = Math.floor((width - boardW) / 2);
+    const y = Math.floor((height - boardH) / 2);
+    this._boardRect = { x, y, width: boardW, height: boardH, tileSize };
+    return this._boardRect;
+  }
+
+  screenToGrid(px, py) {
+    const { x, y, width, height, tileSize } = this._boardRect;
+    if (px < x || py < y || px >= x + width || py >= y + height || tileSize <= 0) {
+      return null;
+    }
+    const col = Math.floor((px - x) / tileSize);
+    const row = Math.floor((py - y) / tileSize);
+    if (col < 0 || col >= this.cols || row < 0 || row >= this.rows) return null;
+    return { col, row };
+  }
+
+  /**
+   * Renders the chamber grid, mechanisms, and subtle ambient overlays.
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {number} width
+   * @param {number} height
+   * @param {number} elapsed
+   */
+  render(ctx, width, height, elapsed) {
+    if (!this.level) return;
+    const { x, y, width: bw, height: bh, tileSize } = this.computeBoardMetrics(width, height);
+
+    // Board stone backing
+    ctx.save();
+    ctx.fillStyle = '#1d1410';
+    ctx.strokeStyle = 'rgba(233, 162, 59, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(x - 6, y - 6, bw + 12, bh + 12, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    // Cells
+    for (let r = 0; r < this.rows; r++) {
+      for (let c = 0; c < this.cols; c++) {
+        const cx = x + c * tileSize;
+        const cy = y + r * tileSize;
+        const cell = this.grid[r][c];
+        this._drawCell(ctx, cell, cx, cy, tileSize, elapsed);
+      }
+    }
+
+    // Selection highlight
+    if (this.selected) {
+      const sx = x + this.selected.col * tileSize;
+      const sy = y + this.selected.row * tileSize;
+      ctx.strokeStyle = '#FFD88A';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(sx + 2, sy + 2, tileSize - 4, tileSize - 4);
+    }
+
+    // Smooth entry fade
+    if (this.transitionAlpha > 0) {
+      ctx.fillStyle = `rgba(23, 18, 15, ${this.transitionAlpha})`;
+      ctx.fillRect(0, 0, width, height);
+    }
+    ctx.restore();
+  }
+
+  _drawCell(ctx, cell, cx, cy, size, elapsed) {
+    // Base grid tile
+    ctx.fillStyle = cell.type === 'wall' ? '#2c1d15' : '#231813';
+    ctx.fillRect(cx + 1, cy + 1, size - 2, size - 2);
+    ctx.strokeStyle = 'rgba(233, 162, 59, 0.1)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(cx + 0.5, cy + 0.5, size - 1, size - 1);
+
+    if (cell.type === 'wall') {
+      ctx.fillStyle = 'rgba(155, 87, 15, 0.22)';
+      ctx.fillRect(cx + 4, cy + 4, size - 8, size - 8);
+      return;
+    }
+
+    // Placeholder icon badge for Milestone 05 before full mechanism rendering in M06+
+    if (cell.type !== 'empty') {
+      const midX = cx + size / 2;
+      const midY = cy + size / 2;
+      ctx.fillStyle = 'rgba(233, 162, 59, 0.2)';
+      ctx.beginPath();
+      ctx.arc(midX, midY, size * 0.26, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FFD88A';
+      ctx.font = `bold ${Math.max(10, Math.floor(size * 0.24))}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(cell.type[0].toUpperCase(), midX, midY + Math.sin(elapsed * 2) * 0.5);
+    }
+  }
+}
+
+export { DIR_VECTORS };

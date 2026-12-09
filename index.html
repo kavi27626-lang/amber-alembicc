@@ -8,6 +8,7 @@
   <title>AMBER ALEMBIC</title>
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/menu.css" />
+  <link rel="stylesheet" href="css/game.css" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -80,12 +81,122 @@
         </div>
       </section>
 
-      <!-- GAMEPLAY STAGE (Expanded in later milestones) -->
+      <!-- GAMEPLAY SCREEN -->
       <section id="screen-game" class="screen hidden" aria-label="Gameplay">
-        <div class="stage-container">
-          <canvas id="game-canvas" aria-label="Amber Alembic game board"></canvas>
+        <div class="game-layout">
+          <header class="hud-bar" aria-label="Gameplay HUD">
+            <div class="hud-level-info">
+              <div class="hud-level-kicker">
+                <span id="hud-level-num">Level 1 / 6</span>
+                <span>•</span>
+                <span id="hud-level-diff">Easy</span>
+              </div>
+              <h2 id="hud-level-name" class="hud-level-name">THE FIRST DISTILLATION</h2>
+              <p id="hud-objective" class="hud-objective">Guide vapor through the condenser into the Amber Flask.</p>
+            </div>
+
+            <div class="hud-metrics">
+              <div class="metric-pill">
+                <span class="metric-label">Actions</span>
+                <span id="hud-actions" class="metric-value">0</span>
+              </div>
+              <div class="metric-pill">
+                <span class="metric-label">Gravity (Next)</span>
+                <span id="hud-gravity" class="metric-value warn">↓ Down (5)</span>
+              </div>
+              <div class="metric-pill">
+                <span class="metric-label">Flask Temp</span>
+                <span id="hud-temp" class="metric-value safe">26°C</span>
+              </div>
+              <div class="metric-pill">
+                <span class="metric-label">Resin Danger</span>
+                <span id="hud-resin" class="metric-value safe">Clear</span>
+              </div>
+              <div class="metric-pill">
+                <span class="metric-label">Elixir Purity</span>
+                <span id="hud-purity" class="metric-value cyan">100%</span>
+              </div>
+              <div class="metric-pill">
+                <span class="metric-label">Score</span>
+                <span id="hud-score" class="metric-value">0</span>
+              </div>
+            </div>
+
+            <div class="hud-actions">
+              <button id="btn-hint" class="hud-btn" type="button" title="Hint (H)">💡 Hint</button>
+              <button id="btn-restart" class="hud-btn" type="button" title="Restart (R)">↺</button>
+              <button id="btn-pause" class="hud-btn" type="button" title="Pause (Esc)">⏸</button>
+            </div>
+          </header>
+
+          <div class="game-stage-wrap">
+            <div class="stage-container">
+              <div id="stage-toast" class="toast-banner hidden"></div>
+              <canvas id="game-canvas" aria-label="Amber Alembic game board"></canvas>
+            </div>
+          </div>
+
+          <footer class="bottom-bar">
+            <div id="hud-hint-text" class="hint-banner">Select a rotatable conduit and press Space or Ignite Flow.</div>
+            <div class="controls-cluster">
+              <button id="btn-activate-selected" class="hud-btn" type="button">⟳ Rotate / Toggle</button>
+              <button id="btn-flow-toggle" class="hud-btn" type="button">▶ Ignite Flow</button>
+            </div>
+          </footer>
         </div>
-        <button id="btn-back-menu-temp" class="btn btn-sm" type="button" style="margin-top: 12px;">Back to Menu</button>
+
+        <!-- PAUSE MENU OVERLAY -->
+        <div id="overlay-pause" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+          <div class="overlay-card">
+            <h2 id="pause-title" class="overlay-title">Experiment Paused</h2>
+            <div class="overlay-actions">
+              <button id="btn-resume" class="btn btn-primary" type="button">Resume</button>
+              <button id="btn-pause-restart" class="btn" type="button">Restart Level</button>
+              <button id="btn-pause-how" class="btn" type="button">How to Play</button>
+              <button id="btn-pause-settings" class="btn" type="button">Settings</button>
+              <button id="btn-pause-menu" class="btn" type="button">Main Menu</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- LEVEL COMPLETION OVERLAY -->
+        <div id="overlay-complete" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="complete-title">
+          <div class="overlay-card">
+            <h2 id="complete-title" class="overlay-title">Level Completed!</h2>
+            <div id="complete-stars" class="overlay-stars" aria-label="Stars earned">★★★</div>
+            <p id="complete-victory-note" class="hidden" style="margin:0;color:var(--pure-elixir);font-size:0.9rem;">
+              You have mastered the Eternal Alembic and restored the ancient cavern laboratory! All six chambers are now open for replay.
+            </p>
+            <div class="result-grid">
+              <div class="result-cell"><span>Elixir Purity</span><strong id="res-purity">100%</strong></div>
+              <div class="result-cell"><span>Actions Used</span><strong id="res-actions">0</strong></div>
+              <div class="result-cell"><span>Time Taken</span><strong id="res-time">0.0s</strong></div>
+              <div class="result-cell"><span>Bonus Points</span><strong id="res-bonus">+0</strong></div>
+              <div class="result-cell"><span>Total Score</span><strong id="res-score">500</strong></div>
+              <div class="result-cell"><span>Rating</span><strong id="res-stars-label">3 / 3 Stars</strong></div>
+            </div>
+            <div class="overlay-actions">
+              <button id="btn-next-level" class="btn btn-primary" type="button">Next Level →</button>
+              <button id="btn-complete-replay" class="btn" type="button">Replay Chamber</button>
+              <button id="btn-complete-levels" class="btn" type="button">Level Selection</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- GAME OVER OVERLAY -->
+        <div id="overlay-gameover" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
+          <div class="overlay-card">
+            <h2 id="gameover-title" class="overlay-title fail">Experiment Failed</h2>
+            <p id="gameover-reason" style="margin:0;color:rgba(255,241,214,0.88);line-height:1.45;">
+              A collection flask overheated before condensation stabilized.
+            </p>
+            <div class="overlay-actions">
+              <button id="btn-gameover-retry" class="btn btn-primary" type="button">Retry Chamber</button>
+              <button id="btn-gameover-levels" class="btn" type="button">Level Selection</button>
+              <button id="btn-gameover-menu" class="btn" type="button">Main Menu</button>
+            </div>
+          </div>
+        </div>
       </section>
     </main>
 
