@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Amber Alembic — Test Suite</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #17120F; color: #FFF1D6; padding: 24px; line-height: 1.5; }
+    h1 { color: #FFD88A; margin-top: 0; }
+    .summary { padding: 12px 16px; border-radius: 10px; font-weight: 700; margin-bottom: 18px; }
+    .summary.pass { background: rgba(183, 245, 199, 0.16); color: #B7F5C7; border: 1px solid #B7F5C7; }
+    .summary.fail { background: rgba(255, 120, 70, 0.18); color: #FF7846; border: 1px solid #FF7846; }
+    .case { padding: 8px 12px; border-radius: 8px; margin-bottom: 6px; background: rgba(57, 37, 27, 0.5); }
+    .case.pass { border-left: 4px solid #B7F5C7; }
+    .case.fail { border-left: 4px solid #FF7846; }
+    .err { color: #FF7846; font-family: monospace; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <h1>Amber Alembic Automated Test Runner</h1>
+  <div id="summary" class="summary">Running tests...</div>
+  <div id="results"></div>
+
+  <script type="module">
+    import gravitySuite from './gravity.test.js';
+    import vaporSuite from './vapor.test.js';
+    import tempSuite from './temperature.test.js';
+    import scoringSuite from './scoring.test.js';
+
+    const suites = [gravitySuite, vaporSuite, tempSuite, scoringSuite];
+
+    (async () => {
+      const all = [];
+      for (const s of suites) {
+        const res = await s.run();
+        all.push(...res);
+      }
+
+      const passed = all.filter((r) => r.passed).length;
+      const failed = all.length - passed;
+
+      const summaryEl = document.getElementById('summary');
+      summaryEl.textContent = `${passed} / ${all.length} tests passed (${failed} failed)`;
+      summaryEl.className = `summary ${failed === 0 ? 'pass' : 'fail'}`;
+      document.title = `TESTS:${passed}/${all.length}:FAIL:${failed}`;
+
+      const resultsEl = document.getElementById('results');
+      for (const r of all) {
+        const div = document.createElement('div');
+        div.className = `case ${r.passed ? 'pass' : 'fail'}`;
+        div.innerHTML = `<strong>[${r.suite}]</strong> ${r.passed ? 'PASS' : 'FAIL'} — ${r.name}` +
+          (r.error ? `<div class="err">${r.error}</div>` : '');
+        resultsEl.appendChild(div);
+      }
+
+      window.__TEST_RESULTS__ = { total: all.length, passed, failed, cases: all };
+    })();
+  </script>
+</body>
+</html>
