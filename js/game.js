@@ -3,6 +3,7 @@ import { activateMechanism, drawMechanismCell, isInteractiveCell } from './physi
 import { GravityController } from './gravity.js';
 import { VaporSimulator } from './vapor.js';
 import { AlchemyProcessor } from './alchemy.js';
+import { TemperatureController } from './temperature.js';
 
 const DIR_VECTORS = [
   { dx: 0, dy: -1 }, // 0: North
@@ -37,6 +38,7 @@ export class GameController {
     this.gravityController = new GravityController();
     this.vaporSim = new VaporSimulator();
     this.alchemy = new AlchemyProcessor();
+    this.temperatureCtrl = new TemperatureController();
     this.overheatedEver = false;
     this.resinContaminated = false;
     this.score = 0;
@@ -324,14 +326,36 @@ export class GameController {
     this.gravityController.update(dt);
     if (this.status !== 'playing') return;
 
+    let reachedFlasks = [];
     if (this.flowActive) {
       this.elapsedTime += dt;
       const flowResult = this.vaporSim.solveFlow(this.grid, this.gravityController.direction);
+      reachedFlasks = flowResult.reachedFlasks;
       this.vaporSim.updateParticles(this.particles, dt);
-      this.alchemy.processDeliveries(flowResult.reachedFlasks, dt);
+      const alchRes = this.alchemy.processDeliveries(reachedFlasks, dt);
+      if (alchRes.contaminated) {
+        this.resinContaminated = true;
+      }
     } else {
       this.vaporSim.activeEdges = [];
       this.particles = [];
+    }
+
+    const tempState = this.temperatureCtrl.update(
+      this.grid,
+      reachedFlasks,
+      dt,
+      this.level?.heatMultiplier || 1
+    );
+    if (tempState.anyCritical) {
+      this.overheatedEver = true;
+    }
+    if (tempState.overheatedFlask) {
+      this.overheatedEver = true;
+      this.triggerGameOver(
+        `Flask ${tempState.overheatedFlask.flaskId || ''} overheated (${Math.round(tempState.overheatedFlask.temperature)}°C)! Engage Cooling Valves or Flow Regulators.`
+      );
+      return;
     }
 
     const evalRes = this.alchemy.evaluateCompletion(this.getFlasks(), this.level, this.getCoreCell());
