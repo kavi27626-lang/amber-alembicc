@@ -1,5 +1,6 @@
 import { getLevelById } from './levels.js';
 import { activateMechanism, drawMechanismCell, isInteractiveCell } from './physics.js';
+import { GravityController } from './gravity.js';
 
 const DIR_VECTORS = [
   { dx: 0, dy: -1 }, // 0: North
@@ -31,8 +32,7 @@ export class GameController {
     this.actions = 0;
     this.elapsedTime = 0;
     this.hintsUsed = 0;
-    this.gravity = 'down';
-    this.gravityAnimAngle = 0;
+    this.gravityController = new GravityController();
     this.overheatedEver = false;
     this.resinContaminated = false;
     this.score = 0;
@@ -58,8 +58,7 @@ export class GameController {
     this.actions = 0;
     this.elapsedTime = 0;
     this.hintsUsed = 0;
-    this.gravity = 'down';
-    this.gravityAnimAngle = 0;
+    this.gravityController.reset();
     this.overheatedEver = false;
     this.resinContaminated = false;
     this.score = 0;
@@ -103,6 +102,7 @@ export class GameController {
     }
 
     this.movableBlocks = (def.movableBlocks || []).map((b) => ({ ...b }));
+    this.gravityController.stepMovableObjects(this.movableBlocks, this.grid);
 
     this.ui?.hideAllOverlays();
     const introHint = def.tutorial?.[0] || def.objective;
@@ -177,6 +177,11 @@ export class GameController {
 
   recordValidAction() {
     this.actions += 1;
+    const shift = this.gravityController.registerAction();
+    if (shift.rotated) {
+      this.gravityController.stepMovableObjects(this.movableBlocks, this.grid);
+      this.ui?.showToast(`Gravity rotated clockwise → ${shift.direction.toUpperCase()}`, 1600);
+    }
     if (this.level?.maxActions && this.actions > this.level.maxActions) {
       this.triggerGameOver(`Action limit exceeded (${this.level.maxActions} actions).`);
     }
@@ -237,7 +242,6 @@ export class GameController {
 
   getHUDSnapshot() {
     const resin = this.getResinDangerStatus();
-    const untilShift = 5 - (this.actions % 5);
     return {
       levelId: this.level?.id || 1,
       difficulty: this.level?.difficulty || 'Easy',
@@ -246,8 +250,8 @@ export class GameController {
       minPurity: this.level?.minPurity || 70,
       actions: this.actions,
       maxActions: this.level?.maxActions || null,
-      gravity: this.gravity,
-      untilShift,
+      gravity: this.gravityController.direction,
+      untilShift: this.gravityController.actionsUntilShift,
       maxFlaskTemp: this.getMaxFlaskTemp(),
       resinDangerLevel: resin.level,
       resinDangerLabel: resin.label,
@@ -265,6 +269,7 @@ export class GameController {
     if (this.transitionAlpha > 0) {
       this.transitionAlpha = Math.max(0, this.transitionAlpha - dt * 2.5);
     }
+    this.gravityController.update(dt);
     if (this.status !== 'playing') return;
     if (this.flowActive) {
       this.elapsedTime += dt;
@@ -330,6 +335,28 @@ export class GameController {
       }
     }
 
+    // Movable amber counterweights
+    for (const block of this.movableBlocks) {
+      const bx = x + block.col * tileSize + 6;
+      const by = y + block.row * tileSize + 6;
+      const bs = tileSize - 12;
+      ctx.fillStyle = '#9B570F';
+      ctx.strokeStyle = '#FFD88A';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bs, bs, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFF1D6';
+      ctx.font = `bold ${Math.max(10, Math.floor(tileSize * 0.22))}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('◆', bx + bs / 2, by + bs / 2);
+    }
+
+    // Gravity rotation compass badge
+    this._drawGravityCompass(ctx, width - 30, 30);
+
     // Selection highlight
     if (this.selected) {
       const sx = x + this.selected.col * tileSize;
@@ -344,6 +371,29 @@ export class GameController {
       ctx.fillStyle = `rgba(23, 18, 15, ${this.transitionAlpha})`;
       ctx.fillRect(0, 0, width, height);
     }
+    ctx.restore();
+  }
+
+  _drawGravityCompass(ctx, cx, cy) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.fillStyle = 'rgba(23, 18, 15, 0.85)';
+    ctx.strokeStyle = this.gravityController.shiftFlash > 0 ? '#8CE7E8' : 'rgba(233, 162, 59, 0.65)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.rotate(this.gravityController.visualAngle);
+    ctx.fillStyle = '#FFD88A';
+    ctx.beginPath();
+    ctx.moveTo(0, 10);
+    ctx.lineTo(-6, -4);
+    ctx.lineTo(0, -1);
+    ctx.lineTo(6, -4);
+    ctx.closePath();
+    ctx.fill();
     ctx.restore();
   }
 }
