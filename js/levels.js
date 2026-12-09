@@ -127,44 +127,115 @@ export const LEVELS = [
     movableBlocks: [],
   },
 
-  // Placeholder schemas for Levels 3-6 (implemented in Milestones 14 & 15)
+  // ==========================================================================
+  // LEVEL 3 — THE TWIN FLASK EXPERIMENT (Medium, >=80% purity, 2 flasks)
+  // ==========================================================================
   {
     id: 3,
     name: 'THE TWIN FLASK EXPERIMENT',
     difficulty: 'Medium',
     theme: 'Dual Alchemy Chamber',
     story: 'Two volatile fractions must be split and cooled independently inside a twin-vessel chamber.',
-    objective: 'Fill both Cyan & Amber flasks with >=80% purity within 22 actions.',
+    objective: 'Fill both Cyan & Amber flasks with >=80% purity within 24 actions.',
     minPurity: 80,
-    parActions: 14,
-    targetTime: 150,
-    maxActions: 22,
+    parActions: 6,
+    targetTime: 140,
+    maxActions: 24,
     freeHints: 2,
-    tutorial: ['Condensation Chambers split Light Cyan vapor against gravity and Amber vapor with gravity.'],
+    heatMultiplier: 0.9,
+    tutorial: [
+      'Condenser (C) separates Light Cyan vapor UP (against Down gravity) and Heavy Amber vapor DOWN.',
+      'Align both branches and activate the top Cooling Valve (❄) before starting flow.',
+    ],
+    hints: [
+      'Keep gravity pointing Down (fewer than 5 actions) or cycle back to Down so (C) splits Cyan upward and Amber downward.',
+      'Rotate (5, 2) horizontal for the Cyan flask, and rotate (3, 6) + switch Valve (5, 6) East for the Amber flask.',
+      'Activate the top Cooling Valve (❄) at (7, 1) to offset the thermal pipe feeding Flask F1.',
+    ],
     cols: 7,
     rows: 7,
-    tiles: [],
+    tiles: [
+      tile(0, 0, 'wall'), tile(1, 0, 'wall'), tile(2, 0, 'wall'), tile(3, 0, 'wall'), tile(4, 0, 'wall'),
+      tile(0, 6, 'wall'), tile(1, 6, 'wall'),
+      // Boiler -> Regulator -> Gravity-splitting Condenser
+      tile(0, 3, 'boiler', { ports: PORTS.E, emitFraction: 'mixed' }),
+      tile(1, 3, 'regulator', { ports: PORTS.H, active: false }),
+      tile(2, 3, 'condenser', { ports: [true, false, true, true], splitMode: 'gravity' }),
+      // Upper Cyan branch (row 2 -> row 1)
+      tile(2, 2, 'pipe', { ports: PORTS.V }),
+      tile(2, 1, 'pipe', { ports: [false, true, true, false] }), // S-E elbow
+      tile(3, 1, 'pipe', { ports: PORTS.H }),
+      tile(4, 1, 'rotator', { ports: PORTS.V, rotation: 0, locked: false }), // Needs 1 rot -> H
+      tile(5, 1, 'thermal_pipe', { ports: PORTS.H }),
+      tile(6, 1, 'flask', { ports: PORTS.W, flaskId: 'F1', targetFraction: 'cyan' }),
+      tile(6, 0, 'cooler', { active: false }),
+      // Lower Amber branch (row 4 -> row 5)
+      tile(2, 4, 'pipe', { ports: PORTS.V }),
+      tile(2, 5, 'rotator', { ports: PORTS.NE, rotation: 3, locked: false }), // Needs 1 rot -> NE (rot 0)
+      tile(3, 5, 'pipe', { ports: PORTS.H }),
+      tile(4, 5, 'valve', { ports: PORTS.ESW, valveDirs: [2, 1], valveIndex: 0 }), // Needs 1 click -> East (1)
+      tile(5, 5, 'pipe', { ports: PORTS.H }),
+      tile(6, 5, 'flask', { ports: PORTS.W, flaskId: 'F2', targetFraction: 'amber' }),
+      tile(6, 6, 'cooler', { active: false }),
+      // Wrong South drain off valve
+      tile(4, 6, 'wall'),
+    ],
     resinEmitters: [],
     movableBlocks: [],
   },
+
+  // ==========================================================================
+  // LEVEL 4 — THE ROTATING ABYSS (Medium-Hard, >=85% purity, movable blocks)
+  // ==========================================================================
   {
     id: 4,
     name: 'THE ROTATING ABYSS',
     difficulty: 'Medium–Hard',
     theme: 'Rotating Amber Cavern',
     story: 'Heavy amber counterweights slide across ancient shafts as gravity revolves around the abyss.',
-    objective: 'Trigger pressure switches to open Amber Gates and condense >=85% purity.',
+    objective: 'Shift gravity Left (5th action) to press Switch A, open Gate A, and condense >=85% purity.',
     minPurity: 85,
-    parActions: 16,
-    targetTime: 170,
+    parActions: 6,
+    targetTime: 160,
     maxActions: 26,
     freeHints: 1,
-    tutorial: ['Shift gravity so movable amber blocks slide onto Pressure Switches to unlock Amber Gates.'],
+    heatMultiplier: 0.95,
+    tutorial: [
+      'Align the conduits on the right and let your 5th action rotate gravity Left so the amber block presses SW:A!',
+    ],
+    hints: [
+      'Rotate (5, 2) vertical, (5, 4) to North-East, (7, 4) horizontal, and (8, 4) to South-West.',
+      'Your 5th action (for example toggling the Cooler ❄ beside the Flask) shifts gravity Left, sliding the counterweight onto SW:A to open Gate G:A.',
+      'If resin clogs (7, 4), click the Purge Valve (CLR) at (7, 5) to dissolve it.',
+    ],
     cols: 8,
     rows: 7,
-    tiles: [],
-    resinEmitters: [],
-    movableBlocks: [],
+    tiles: [
+      // Left counterweight chamber framing
+      tile(0, 0, 'wall'), tile(1, 0, 'wall'), tile(2, 0, 'wall'), tile(3, 0, 'wall'),
+      tile(0, 1, 'wall'), tile(1, 1, 'wall'), tile(2, 1, 'wall'),
+      tile(0, 2, 'wall'), tile(1, 2, 'switch', { channelId: 'A' }),
+      tile(0, 3, 'wall'), tile(1, 3, 'wall'), tile(2, 3, 'wall'), tile(3, 3, 'wall'),
+      tile(0, 4, 'wall'), tile(0, 5, 'wall'), tile(0, 6, 'wall'),
+      // Right alchemical pipeline
+      tile(4, 0, 'boiler', { ports: PORTS.S, emitFraction: 'mixed' }),
+      tile(4, 1, 'rotator', { ports: PORTS.H, rotation: 0, locked: false }), // Action 1 -> V
+      tile(4, 2, 'condenser', { ports: PORTS.V, splitMode: 'purify' }),
+      tile(4, 3, 'rotator', { ports: PORTS.NE, rotation: 3, locked: false }), // Action 2 -> NE
+      tile(5, 3, 'gate', { ports: PORTS.H, channelId: 'A', isOpen: false }),
+      tile(6, 3, 'rotator', { ports: PORTS.V, rotation: 0, locked: false }), // Action 3 -> H
+      tile(7, 3, 'rotator', { ports: PORTS.NE, rotation: 1, locked: false }), // Action 4 -> SW (rot 2)
+      tile(7, 4, 'pipe', { ports: PORTS.V }),
+      tile(7, 5, 'flask', { ports: PORTS.N, flaskId: 'F1', targetFraction: 'pure' }),
+      tile(6, 5, 'cooler', { active: false }), // Action 5 -> rotates gravity Left!
+      tile(6, 4, 'purger', { active: false }),
+    ],
+    resinEmitters: [
+      { col: 6, row: 0, interval: 9.0, initialDelay: 5.5 },
+    ],
+    movableBlocks: [
+      { id: 'B1', col: 3, row: 1 },
+    ],
   },
   {
     id: 5,
