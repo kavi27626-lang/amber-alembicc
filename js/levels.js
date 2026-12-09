@@ -237,44 +237,133 @@ export const LEVELS = [
       { id: 'B1', col: 3, row: 1 },
     ],
   },
+  // ==========================================================================
+  // LEVEL 5 — THE OVERHEATED SANCTUM (Hard, >=90% purity, furnaces & cooling)
+  // ==========================================================================
   {
     id: 5,
     name: 'THE OVERHEATED SANCTUM',
     difficulty: 'Hard',
     theme: 'Ancient Amber Furnace',
     story: 'Geothermal amber furnaces scorch the conduits while rapid resin drips threaten every seal.',
-    objective: 'Manage heating zones with cooling valves & regulators to achieve >=90% purity.',
+    objective: 'Manage heating zones with Flow Regulator & Cooling Valves for >=90% purity.',
     minPurity: 90,
-    parActions: 18,
-    targetTime: 185,
+    parActions: 6,
+    targetTime: 180,
     maxActions: 28,
     freeHints: 1,
-    tutorial: ['Engage Flow Regulators and Cooling Valves before vapor enters furnace-heated conduits.'],
+    heatMultiplier: 1.1,
+    tutorial: [
+      'Engage the Flow Regulator (REG) and Cooling Valves (❄) before vapor surges past the geothermal furnaces.',
+    ],
+    hints: [
+      'Click REG at (2, 4) to throttle heat, rotate (3, 2) to South-East, and switch Valve (6, 7) East.',
+      'Activate the Cooling Valve (❄) above Flask F1 at (8, 1) to neutralize the furnace heat.',
+      'If resin drips from the ceiling onto (5, 2), activate the Purge Valve (CLR) at (5, 3).',
+    ],
     cols: 8,
     rows: 8,
-    tiles: [],
-    resinEmitters: [],
+    tiles: [
+      tile(0, 0, 'wall'), tile(1, 0, 'wall'), tile(2, 0, 'wall'), tile(3, 0, 'wall'),
+      tile(0, 7, 'wall'), tile(1, 7, 'wall'),
+      // Boiler -> Regulator -> Gravity Condenser
+      tile(0, 3, 'boiler', { ports: PORTS.E, emitFraction: 'mixed' }),
+      tile(1, 3, 'regulator', { ports: PORTS.H, active: false }), // Action 1
+      tile(2, 3, 'condenser', { ports: [true, false, true, true], splitMode: 'gravity' }),
+      // Upper Cyan heated line
+      tile(2, 2, 'pipe', { ports: PORTS.V }),
+      tile(2, 1, 'rotator', { ports: PORTS.NE, rotation: 0, locked: false }), // Action 2 -> SE (rot 1)
+      tile(3, 1, 'thermal_pipe', { ports: PORTS.H }),
+      tile(4, 1, 'pipe', { ports: PORTS.H }),
+      tile(5, 1, 'thermal_pipe', { ports: PORTS.H }),
+      tile(6, 1, 'pipe', { ports: PORTS.H }),
+      tile(7, 1, 'flask', { ports: PORTS.W, flaskId: 'F1', targetFraction: 'cyan' }),
+      tile(7, 0, 'cooler', { active: false }), // Action 3
+      tile(7, 2, 'heater'),
+      tile(4, 2, 'purger', { active: false }),
+      // Lower Amber heated line
+      tile(2, 4, 'pipe', { ports: PORTS.V }),
+      tile(2, 5, 'pipe', { ports: PORTS.V }),
+      tile(2, 6, 'pipe', { ports: PORTS.NE }),
+      tile(3, 6, 'pipe', { ports: PORTS.H }),
+      tile(4, 6, 'thermal_pipe', { ports: PORTS.H }),
+      tile(5, 6, 'valve', { ports: PORTS.ESW, valveDirs: [2, 1], valveIndex: 0 }), // Action 4 -> East
+      tile(6, 6, 'pipe', { ports: PORTS.H }),
+      tile(7, 6, 'flask', { ports: PORTS.W, flaskId: 'F2', targetFraction: 'amber' }),
+      tile(7, 5, 'cooler', { active: false }),
+      tile(7, 7, 'heater'),
+      tile(5, 7, 'wall'),
+    ],
+    resinEmitters: [
+      { col: 4, row: 0, interval: 6.5, initialDelay: 6.0 },
+    ],
     movableBlocks: [],
   },
+
+  // ==========================================================================
+  // LEVEL 6 — THE ETERNAL ALEMBIC (Expert, >=95% purity, Eternal Core)
+  // ==========================================================================
   {
     id: 6,
     name: 'THE ETERNAL ALEMBIC',
     difficulty: 'Expert',
     theme: 'Ancient Amber Master Laboratory',
     story: 'All cavern forces converge around the Eternal Alembic Core—one final synthesis remains.',
-    objective: 'Separate fractions (>=95% purity), stabilize flasks, and ignite the Eternal Core.',
+    objective: 'Shift gravity Left (5th action), fill both flasks (>=95%), then ignite the Eternal Core.',
     minPurity: 95,
-    parActions: 22,
-    targetTime: 220,
+    parActions: 8,
+    targetTime: 210,
     maxActions: 34,
     freeHints: 1,
     requiresCore: true,
-    tutorial: ['Fill all target flasks at >=95% purity, then activate the Eternal Alembic Core.'],
+    heatMultiplier: 1.15,
+    tutorial: [
+      'Engage REG, align East & West wings, purge the clogged conduit, and use your 5th action to shift gravity Left!',
+      'Once both flasks reach 100% (>=95% purity), select and activate the Eternal Alembic Core.',
+    ],
+    hints: [
+      'Engage REG at (5, 2), rotate (6, 4) & (2, 4) horizontal, purge (3, 4) via CLR at (3, 3), and toggle Cooler (❄) at (9, 3).',
+      'On your 5th action, gravity rotates Left: Counterweight B1 presses SW:A to open Gate G:A, and (C) splits Cyan East / Amber West!',
+      'Engage the West Cooler at (1, 3) if needed, then click CORE at (5, 6) once both flasks reach 100%.',
+    ],
     cols: 9,
     rows: 8,
-    tiles: [],
-    resinEmitters: [],
-    movableBlocks: [],
+    tiles: [
+      // Central boiler -> regulator -> omni-condenser
+      tile(4, 0, 'boiler', { ports: PORTS.S, emitFraction: 'mixed' }),
+      tile(4, 1, 'regulator', { ports: PORTS.V, active: false }), // Action 1
+      tile(4, 2, 'pipe', { ports: PORTS.V }),
+      tile(4, 3, 'condenser', { ports: [true, true, false, true], splitMode: 'gravity' }),
+      // East Cyan Wing (anti-gravity when gravity is Left)
+      tile(5, 3, 'rotator', { ports: PORTS.V, rotation: 0, locked: false }), // Action 2 -> H
+      tile(6, 3, 'thermal_pipe', { ports: PORTS.H }),
+      tile(7, 3, 'pipe', { ports: PORTS.H }),
+      tile(8, 3, 'flask', { ports: PORTS.W, flaskId: 'F1', targetFraction: 'cyan' }),
+      tile(8, 2, 'cooler', { active: false }), // Action 3
+      tile(8, 4, 'heater'),
+      // West Amber Wing (gravity-aligned when gravity is Left)
+      tile(3, 3, 'gate', { ports: PORTS.H, channelId: 'A', isOpen: false }),
+      tile(2, 2, 'purger', { active: false }), // Action 4 -> clears (2, 3)
+      tile(2, 3, 'pipe', { ports: PORTS.H, resinHardened: true }),
+      tile(1, 3, 'rotator', { ports: PORTS.V, rotation: 0, locked: false }), // Action 5 -> H & shifts gravity Left!
+      tile(0, 3, 'flask', { ports: PORTS.E, flaskId: 'F2', targetFraction: 'amber' }),
+      tile(0, 2, 'cooler', { active: false }),
+      tile(0, 4, 'heater'),
+      // Counterweight shaft (B1 slides Left onto SW:A when gravity shifts Left)
+      tile(0, 5, 'wall'), tile(1, 5, 'wall'), tile(2, 5, 'wall'),
+      tile(0, 6, 'wall'), tile(1, 6, 'switch', { channelId: 'A' }),
+      tile(0, 7, 'wall'), tile(1, 7, 'wall'), tile(2, 7, 'wall'), tile(3, 7, 'wall'),
+      // Eternal Alembic Core
+      tile(4, 5, 'core', { coreActivated: false }),
+      // Cavern walls
+      tile(7, 0, 'wall'), tile(8, 0, 'wall'), tile(0, 0, 'wall'), tile(1, 0, 'wall'),
+    ],
+    resinEmitters: [
+      { col: 6, row: 0, interval: 7.0, initialDelay: 5.5 },
+    ],
+    movableBlocks: [
+      { id: 'B1', col: 3, row: 5 },
+    ],
   },
 ];
 
