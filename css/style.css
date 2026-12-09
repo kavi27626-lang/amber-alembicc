@@ -1,0 +1,102 @@
+:root {
+  /* Amber Alembic Official Color Palette */
+  --deep-amber: #9B570F;
+  --golden-amber: #E9A23B;
+  --pale-gold: #FFD88A;
+  --dark-cavern: #17120F;
+  --deep-brown: #39251B;
+  --vapor-cyan: #8CE7E8;
+  --pure-elixir: #B7F5C7;
+  --warning-orange: #FF7846;
+  --ui-cream: #FFF1D6;
+
+  --surface-panel: rgba(31, 21, 16, 0.9);
+  --surface-card: rgba(45, 30, 22, 0.92);
+  --border-amber: rgba(233, 162, 59, 0.38);
+  --border-glow: rgba(255, 216, 138, 0.65);
+
+  --font-display: 'Georgia', 'Palatino Linotype', 'Book Antiqua', serif;
+  --font-sans: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'Consolas', 'Courier New', monospace;
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--dark-cavern);
+  color: var(--ui-cream);
+  font-family: var(--font-sans);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.app-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 25%, #2b1c14 0%, var(--dark-cavern) 75%);
+}
+
+#bg-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.screen-root {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stage-container {
+  position: relative;
+  width: min(92vw, 560px);
+  aspect-ratio: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 18px;
+  border: 1px solid var(--border-amber);
+  background: rgba(23, 18, 15, 0.72);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), inset 0 0 36px rgba(155, 87, 15, 0.16);
+}
+
+#game-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 17px;
+}
+
+.hidden {
+  display: none !important;
+}
